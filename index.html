@@ -1,4 +1,5 @@
 
+<!DOCTYPE html>
 <html lang="ar" dir="rtl" id="html-root">
 <head>
     <meta charset="UTF-8">
@@ -9,6 +10,11 @@
     <!-- FontAwesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
+    <!-- KaTeX for Math, Physics & Chemistry Equations -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="renderMath()"></script>
+
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,6 +27,13 @@
         .font-tajawal { font-family: 'Tajawal', sans-serif; }
         .font-naskh { font-family: 'Noto Naskh Arabic', serif; }
         .font-scheherazade { font-family: 'Scheherazade New', serif; }
+
+        /* Ensure KaTeX always renders LTR properly inside RTL Arabic text */
+        .katex {
+            direction: ltr !important;
+            unicode-bidi: isolate !important;
+            font-size: 1.05em !important;
+        }
 
         /* Screen Preview Layout */
         .app-container {
@@ -372,9 +385,9 @@
 
                 <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-3">
                     <h3 class="font-bold text-xs text-slate-500 uppercase tracking-wider"><i class="fa-solid fa-align-center ml-1"></i> منتصف الترويسة (كليشة الامتحان)</h3>
-                    <input type="text" id="in-c1" oninput="updateHeader()" class="w-full text-xs p-2 border rounded font-bold" placeholder="عنوان الامتحان (مثال: أسئلة امتحان نهاية السنة)">
-                    <input type="text" id="in-c2" oninput="updateHeader()" class="w-full text-xs p-2 border rounded" placeholder="العام الدراسي (مثال: للعام الدراسي 2025-2026)">
-                    <input type="text" id="in-c3" oninput="updateHeader()" class="w-full text-xs p-2 border rounded" placeholder="الدور (مثال: الدور الأول)">
+                    <input type="text" id="in-c1" oninput="updateHeader()" class="w-full text-xs p-2 border rounded font-bold" placeholder="أسئلة الامتحان النهائي">
+                    <input type="text" id="in-c2" oninput="updateHeader()" class="w-full text-xs p-2 border rounded" placeholder="للعام الدراسي 2025-2026">
+                    <input type="text" id="in-c3" oninput="updateHeader()" class="w-full text-xs p-2 border rounded" placeholder="الدور الأول">
                 </div>
 
                 <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-3">
@@ -391,6 +404,49 @@
 
             <!-- TAB 2: QUESTIONS BUILDER -->
             <div id="tab-questions" class="space-y-4 hidden">
+
+                <!-- Math / Physics / Chemistry Quick Formula Helper -->
+                <div class="bg-indigo-50 border border-indigo-200 rounded-lg p-2.5 space-y-2">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs font-bold text-indigo-900"><i class="fa-solid fa-square-root-variable ml-1"></i> مساعد المعادلات (رياضيات / فيزياء / كيمياء)</span>
+                        <button type="button" onclick="toggleMathHelper()" class="text-[11px] text-indigo-700 underline font-semibold" id="btn-toggle-math">إخفاء / إظهار</button>
+                    </div>
+                    <div id="math-helper-body" class="space-y-2">
+                        <p class="text-[11px] text-slate-600">اكتب أي معادلة بين علامتي <code class="bg-white px-1 border rounded font-mono" dir="ltr">$ ... $</code> أو <code class="bg-white px-1 border rounded font-mono" dir="ltr">$$ ... $$</code> أو استخدم الأزرار لإدراجها في آخر خانة نصية ضغطت عليها:</p>
+                        
+                        <div class="flex flex-wrap gap-1" dir="ltr">
+                            <button type="button" onclick="insertMathSnippet('$\\frac{a}{b}$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="كسر">a/b</button>
+                            <button type="button" onclick="insertMathSnippet('$x^{2}$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="أس">x²</button>
+                            <button type="button" onclick="insertMathSnippet('$x_{1}$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="دليل سفلي">x₁</button>
+                            <button type="button" onclick="insertMathSnippet('$\\sqrt{x}$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="جذر تربيعي">√x</button>
+                            <button type="button" onclick="insertMathSnippet('$\\sqrt[3]{x}$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="جذر نوني">∛x</button>
+                            <button type="button" onclick="insertMathSnippet('$\\int_{a}^{b} x\\,dx$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="تكامل">∫</button>
+                            <button type="button" onclick="insertMathSnippet('$\\sum_{i=1}^{n}$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="مجموع">∑</button>
+                            <button type="button" onclick="insertMathSnippet('$\\rightarrow$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="سهم تفاعل">→</button>
+                            <button type="button" onclick="insertMathSnippet('$\\rightleftharpoons$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="تفاعل انعكاسي">⇌</button>
+                            <button type="button" onclick="insertMathSnippet('$\\xrightarrow{\\Delta}$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="تسخين">→Δ</button>
+                            <button type="button" onclick="insertMathSnippet('$\\text{H}_2\\text{SO}_4$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="صيغة كيميائية">H₂SO₄</button>
+                            <button type="button" onclick="insertMathSnippet('$\\Delta$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">Δ</button>
+                            <button type="button" onclick="insertMathSnippet('$\\theta$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">θ</button>
+                            <button type="button" onclick="insertMathSnippet('$\\pi$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">π</button>
+                            <button type="button" onclick="insertMathSnippet('$\\Omega$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">Ω</button>
+                            <button type="button" onclick="insertMathSnippet('$\\lambda$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">λ</button>
+                            <button type="button" onclick="insertMathSnippet('$\\mu$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">μ</button>
+                            <button type="button" onclick="insertMathSnippet('$\\times 10^{-3}$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">×10⁻³</button>
+                            <button type="button" onclick="insertMathSnippet('$^{\\circ}$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">°</button>
+                            <button type="button" onclick="insertMathSnippet('$\\vec{F}$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">F⃗</button>
+                        </div>
+
+                        <!-- Live Math Scratchpad -->
+                        <div class="bg-white p-2 rounded border border-indigo-100 space-y-1">
+                            <div class="flex gap-1">
+                                <input type="text" id="math-scratch-input" oninput="updateMathScratch()" dir="ltr" class="flex-1 text-xs p-1 border rounded font-mono" placeholder="مختبر سريع: اكتب مثل \frac{1}{2} + \sqrt{9}">
+                                <button type="button" onclick="copyScratchMath()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] px-2 py-1 rounded font-bold">نسخ</button>
+                            </div>
+                            <div id="math-scratch-preview" class="text-center text-sm py-1 text-slate-800 min-h-[26px]" dir="ltr"></div>
+                        </div>
+                    </div>
+                </div>
                 
                 <!-- Page 1 Questions Section -->
                 <div class="border-b pb-4">
@@ -463,10 +519,18 @@
 
     <!-- Application Script Logic -->
     <script>
-        // State & Data (Cleaned up default questions)
+        // State & Data
         let currentLang = 'ar';
         let pagesCount = 1;
         let teachers = ["علي سالم"];
+        let lastFocusedInput = null;
+
+        // Track last focused text input in questions tab for quick math insertion
+        document.addEventListener('focusin', function(e) {
+            if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'text' && e.target.id !== 'math-scratch-input') {
+                lastFocusedInput = e.target;
+            }
+        });
 
         let examData = {
             page1: [
@@ -488,6 +552,105 @@
                 tf: 'Mark the following statements as True (T) or False (F):'
             }
         };
+
+        const HEADER_DEFAULTS = {
+            ar: {
+                r1: "إدارة التربية والتعليم",
+                r2: "متوسطة عقيل بن أبي طالب",
+                r3: "للبنين",
+                c1: "أسئلة الامتحان النهائي",
+                c2: "للعام الدراسي 2025-2026",
+                c3: "الدور الأول",
+                subject: "اللغة العربية",
+                class: "الثاني المتوسط",
+                time: "ساعة ونصف",
+                wish: "تمنياتنا لكم بالنجاح والتوفيق"
+            },
+            en: {
+                r1: "Directorate of Education",
+                r2: "Aqeel Bin Abi Talib Intermediate School",
+                r3: "For Boys",
+                c1: "Final Exam Questions",
+                c2: "Academic Year 2025-2026",
+                c3: "First Attempt",
+                subject: "English Language",
+                class: "2nd Intermediate",
+                time: "1.5 Hours",
+                wish: "Good Luck & Best Wishes"
+            }
+        };
+
+        function escapeAttr(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/"/g, '&quot;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        function renderMathInTarget(element) {
+            if (typeof renderMathInElement === 'function' && element) {
+                renderMathInElement(element, {
+                    delimiters: [
+                        {left: '$$', right: '$$', display: true},
+                        {left: '$', right: '$', display: false},
+                        {left: '\\(', right: '\\)', display: false},
+                        {left: '\\[', right: '\\]', display: true}
+                    ],
+                    throwOnError: false
+                });
+            }
+        }
+
+        function renderMath() {
+            renderMathInTarget(document.getElementById('exam-sheet-p1'));
+            renderMathInTarget(document.getElementById('exam-sheet-p2'));
+        }
+
+        // Math Helper Functions
+        function toggleMathHelper() {
+            const body = document.getElementById('math-helper-body');
+            body.classList.toggle('hidden');
+        }
+
+        function insertMathSnippet(snippet) {
+            if (lastFocusedInput && document.body.contains(lastFocusedInput)) {
+                const start = lastFocusedInput.selectionStart || lastFocusedInput.value.length;
+                const end = lastFocusedInput.selectionEnd || lastFocusedInput.value.length;
+                const val = lastFocusedInput.value;
+                lastFocusedInput.value = val.substring(0, start) + snippet + val.substring(end);
+                lastFocusedInput.focus();
+                lastFocusedInput.selectionStart = lastFocusedInput.selectionEnd = start + snippet.length;
+                lastFocusedInput.dispatchEvent(new Event('input', { bubbles: true }));
+            } else {
+                const scratch = document.getElementById('math-scratch-input');
+                scratch.value += snippet.replace(/^\$|\$$/g, '');
+                updateMathScratch();
+            }
+        }
+
+        function updateMathScratch() {
+            const raw = document.getElementById('math-scratch-input').value.trim();
+            const pv = document.getElementById('math-scratch-preview');
+            if (!raw) {
+                pv.innerHTML = '';
+                return;
+            }
+            const wrapped = raw.startsWith('$') ? raw : `$${raw}$`;
+            pv.textContent = wrapped;
+            renderMathInTarget(pv);
+        }
+
+        function copyScratchMath() {
+            const raw = document.getElementById('math-scratch-input').value.trim();
+            if (!raw) return;
+            const wrapped = raw.startsWith('$') ? raw : `$${raw}$`;
+            navigator.clipboard.writeText(wrapped);
+            if (lastFocusedInput && document.body.contains(lastFocusedInput)) {
+                insertMathSnippet(wrapped);
+            }
+        }
 
         function formatScore(scoreNum) {
             const num = parseFloat(scoreNum);
@@ -523,7 +686,6 @@
             const isEn = currentLang === 'en';
             let qCounter = 1;
 
-            // Page 1 questions
             examData.page1.forEach(item => {
                 if (item.type === 'question') {
                     item.num = isEn ? `Q${qCounter}` : `س${qCounter}`;
@@ -531,7 +693,6 @@
                 }
             });
 
-            // Page 2 questions continuing numbering
             examData.page2.forEach(item => {
                 if (item.type === 'question') {
                     item.num = isEn ? `Q${qCounter}` : `س${qCounter}`;
@@ -544,9 +705,22 @@
         function toggleLanguage() {
             currentLang = document.getElementById('cfg-lang').value;
             const isEn = currentLang === 'en';
+            const defs = HEADER_DEFAULTS[currentLang];
 
             const sheet1 = document.getElementById('exam-sheet-p1');
             const sheet2 = document.getElementById('exam-sheet-p2');
+
+            // Update input placeholders to match selected language
+            document.getElementById('in-r1').placeholder = defs.r1;
+            document.getElementById('in-r2').placeholder = defs.r2;
+            document.getElementById('in-r3').placeholder = defs.r3;
+            document.getElementById('in-c1').placeholder = defs.c1;
+            document.getElementById('in-c2').placeholder = defs.c2;
+            document.getElementById('in-c3').placeholder = defs.c3;
+            document.getElementById('in-subject').placeholder = defs.subject;
+            document.getElementById('in-class').placeholder = defs.class;
+            document.getElementById('in-time').placeholder = defs.time;
+            document.getElementById('in-wish').placeholder = defs.wish;
 
             if (isEn) {
                 sheet1.setAttribute('dir', 'ltr');
@@ -608,23 +782,24 @@
         }
 
         function updateHeader() {
-            const isEn = currentLang === 'en';
-            document.getElementById('pv-right-1').innerText = document.getElementById('in-r1').value || document.getElementById('in-r1').placeholder;
-            document.getElementById('pv-right-2').innerText = document.getElementById('in-r2').value || document.getElementById('in-r2').placeholder;
-            document.getElementById('pv-right-3').innerText = document.getElementById('in-r3').value || document.getElementById('in-r3').placeholder;
+            const defs = HEADER_DEFAULTS[currentLang];
+            document.getElementById('pv-right-1').innerText = document.getElementById('in-r1').value || defs.r1;
+            document.getElementById('pv-right-2').innerText = document.getElementById('in-r2').value || defs.r2;
+            document.getElementById('pv-right-3').innerText = document.getElementById('in-r3').value || defs.r3;
 
-            document.getElementById('pv-center-1').innerText = document.getElementById('in-c1').value || document.getElementById('in-c1').placeholder;
-            document.getElementById('pv-center-2').innerText = document.getElementById('in-c2').value || document.getElementById('in-c2').placeholder;
-            document.getElementById('pv-center-3').innerText = document.getElementById('in-c3').value || document.getElementById('in-c3').placeholder;
+            document.getElementById('pv-center-1').innerText = document.getElementById('in-c1').value || defs.c1;
+            document.getElementById('pv-center-2').innerText = document.getElementById('in-c2').value || defs.c2;
+            document.getElementById('pv-center-3').innerText = document.getElementById('in-c3').value || defs.c3;
 
-            document.getElementById('pv-left-subject').innerText = document.getElementById('in-subject').value || (isEn ? "English Language" : "اللغة العربية");
-            document.getElementById('pv-left-class').innerText = document.getElementById('in-class').value || (isEn ? "2nd Intermediate" : "الثاني المتوسط");
-            document.getElementById('pv-left-time').innerText = document.getElementById('in-time').value || (isEn ? "1.5 Hours" : "ساعة ونصف");
+            document.getElementById('pv-left-subject').innerText = document.getElementById('in-subject').value || defs.subject;
+            document.getElementById('pv-left-class').innerText = document.getElementById('in-class').value || defs.class;
+            document.getElementById('pv-left-time').innerText = document.getElementById('in-time').value || defs.time;
             document.getElementById('pv-left-date').innerText = document.getElementById('in-date').value || "2026/06/15";
         }
 
         function updateFooter() {
             const isEn = currentLang === 'en';
+            const defs = HEADER_DEFAULTS[currentLang];
             const customNote = document.getElementById('in-note-custom').value;
             const qCountNote = document.getElementById('in-note-qcount').value;
             const scoreNote = document.getElementById('in-note-score').value;
@@ -642,7 +817,7 @@
                 document.getElementById('pv-note').innerText = noteText;
             }
 
-            const wishText = document.getElementById('in-wish').value || (isEn ? "Good Luck & Best Wishes" : "تمنياتنا لكم بالنجاح والتوفيق");
+            const wishText = document.getElementById('in-wish').value || defs.wish;
             document.getElementById('pv-wish').innerText = wishText;
             document.getElementById('pv-p2-wish').innerText = wishText;
 
@@ -674,7 +849,7 @@
                 div.className = "flex items-center gap-2";
                 div.innerHTML = `
                     <span class="text-xs font-bold text-slate-500 w-16">${idx + 1}. المدرس:</span>
-                    <input type="text" value="${tName}" placeholder="اسم المدرس" oninput="teachers[${idx}] = this.value; renderTeachersPreview();" class="flex-1 text-xs p-2 border rounded">
+                    <input type="text" value="${escapeAttr(tName)}" placeholder="اسم المدرس" oninput="teachers[${idx}] = this.value; renderTeachersPreview();" class="flex-1 text-xs p-2 border rounded">
                     ${teachers.length > 1 ? `<button onclick="deleteTeacher(${idx})" class="text-red-500 hover:text-red-700 text-xs p-1"><i class="fa-solid fa-trash"></i></button>` : ''}
                 `;
                 container.appendChild(div);
@@ -859,7 +1034,7 @@
                     secDiv.innerHTML = `
                         <div class="flex items-center gap-2 flex-1">
                             <i class="fa-solid fa-folder text-amber-600"></i>
-                            <input type="text" value="${item.title}" oninput="examData.page${page}[${index}].title = this.value; renderPreview();" class="w-full text-xs p-1.5 border rounded font-bold" placeholder="عنوان القسم (مثال: القواعد ، Section A)">
+                            <input type="text" value="${escapeAttr(item.title)}" oninput="examData.page${page}[${index}].title = this.value; renderPreview();" class="w-full text-xs p-1.5 border rounded font-bold" placeholder="عنوان القسم (مثال: القواعد ، Section A)">
                         </div>
                         <button onclick="deleteItem(${page}, ${index})" class="text-red-500 hover:text-red-700 text-xs p-1"><i class="fa-solid fa-trash"></i></button>
                     `;
@@ -875,7 +1050,7 @@
                             mainQuestionItemsHtml += `
                                 <div class="flex items-center gap-1">
                                     <span class="text-xs font-bold text-gray-500">${itemIdx + 1}.</span>
-                                    <input type="text" value="${qItem.text}" oninput="examData.page${page}[${index}].items[${itemIdx}].text = this.value; renderPreview();" class="flex-1 text-xs p-1 border rounded" placeholder="نص الفقرة هنا...">
+                                    <input type="text" value="${escapeAttr(qItem.text)}" oninput="examData.page${page}[${index}].items[${itemIdx}].text = this.value; renderPreview();" class="flex-1 text-xs p-1 border rounded" placeholder="نص الفقرة أو المعادلة ($...$)">
                                     <button onclick="deleteQuestionItem(${page}, ${index}, ${itemIdx})" class="text-red-400 text-xs"><i class="fa-solid fa-xmark"></i></button>
                                 </div>
                             `;
@@ -894,7 +1069,7 @@
                                 itemsListHtml += `
                                     <div class="flex items-center gap-1">
                                         <span class="text-xs font-bold text-gray-500">${itemIdx + 1}.</span>
-                                        <input type="text" value="${subItem.text}" oninput="examData.page${page}[${index}].subs[${subIdx}].items[${itemIdx}].text = this.value; renderPreview();" class="flex-1 text-xs p-1 border rounded" placeholder="نص الفقرة الفرعية...">
+                                        <input type="text" value="${escapeAttr(subItem.text)}" oninput="examData.page${page}[${index}].subs[${subIdx}].items[${itemIdx}].text = this.value; renderPreview();" class="flex-1 text-xs p-1 border rounded" placeholder="نص الفقرة الفرعية أو المعادلة ($...$)">
                                         <button onclick="deleteSubItem(${page}, ${index}, ${subIdx}, ${itemIdx})" class="text-red-400 text-xs"><i class="fa-solid fa-xmark"></i></button>
                                     </div>
                                 `;
@@ -907,9 +1082,9 @@
                         subsHtml += `
                             <div class="bg-white p-2 rounded border border-gray-200 space-y-2">
                                 <div class="flex items-center gap-2">
-                                    <input type="text" value="${sub.label}" oninput="examData.page${page}[${index}].subs[${subIdx}].label = this.value; renderPreview();" class="w-12 text-xs p-1 border rounded text-center font-bold" placeholder="أ / A">
-                                    <input type="text" value="${sub.text}" oninput="examData.page${page}[${index}].subs[${subIdx}].text = this.value; renderPreview();" class="flex-1 text-xs p-1 border rounded" placeholder="نص الفرع هنا...">
-                                    <input type="text" value="${sub.score}" oninput="examData.page${page}[${index}].subs[${subIdx}].score = this.value; calculateQuestionScore(${page}, ${index});" class="w-14 text-xs p-1 border rounded text-center" placeholder="درجة">
+                                    <input type="text" value="${escapeAttr(sub.label)}" oninput="examData.page${page}[${index}].subs[${subIdx}].label = this.value; renderPreview();" class="w-12 text-xs p-1 border rounded text-center font-bold" placeholder="أ / A">
+                                    <input type="text" value="${escapeAttr(sub.text)}" oninput="examData.page${page}[${index}].subs[${subIdx}].text = this.value; renderPreview();" class="flex-1 text-xs p-1 border rounded" placeholder="نص الفرع أو المعادلة ($...$)">
+                                    <input type="text" value="${escapeAttr(sub.score)}" oninput="examData.page${page}[${index}].subs[${subIdx}].score = this.value; calculateQuestionScore(${page}, ${index});" class="w-14 text-xs p-1 border rounded text-center" placeholder="درجة">
                                     <button onclick="deleteSubQuestion(${page}, ${index}, ${subIdx})" class="text-red-500 text-xs"><i class="fa-solid fa-trash"></i></button>
                                 </div>
                                 <div class="flex items-center gap-2">
@@ -933,13 +1108,13 @@
                             </div>
                             <div class="flex items-center gap-1">
                                 <span class="text-xs font-bold">الدرجة:</span>
-                                <input type="text" value="${item.score}" oninput="examData.page${page}[${index}].score = this.value; renderPreview();" class="w-12 text-xs p-1 border rounded text-center font-bold bg-amber-50" placeholder="20">
+                                <input type="text" value="${escapeAttr(item.score)}" oninput="examData.page${page}[${index}].score = this.value; renderPreview();" class="w-12 text-xs p-1 border rounded text-center font-bold bg-amber-50" placeholder="20">
                                 <button onclick="deleteItem(${page}, ${index})" class="text-red-500 hover:text-red-700 text-xs p-1"><i class="fa-solid fa-trash"></i></button>
                             </div>
                         </div>
 
                         <div class="space-y-2 bg-white p-2 rounded border border-gray-200">
-                            <input type="text" value="${item.text}" oninput="examData.page${page}[${index}].text = this.value; renderPreview();" class="w-full text-xs p-1.5 border rounded font-semibold" placeholder="نص السؤال الرئيسي هنا...">
+                            <input type="text" value="${escapeAttr(item.text)}" oninput="examData.page${page}[${index}].text = this.value; renderPreview();" class="w-full text-xs p-1.5 border rounded font-semibold" placeholder="نص السؤال الرئيسي (استخدم $...$ للمعادلات)">
                             ${item.subs.length === 0 ? `
                             <div class="flex items-center gap-2">
                                 <label class="text-[11px] text-gray-500">نوع السؤال المباشر:</label>
@@ -971,6 +1146,7 @@
             if (pagesCount === 2) {
                 renderPreviewForPage(2, 'pv-questions-container-p2');
             }
+            renderMath();
         }
 
         function renderPreviewForPage(page, containerId) {
@@ -1062,7 +1238,7 @@
         }
 
         function resetData() {
-            if (confirm("هل أنت تأكد من إعادة ضبط كافة البيانات إلى الحالة الافتراضية؟")) {
+            if (confirm("هل أنت متأكد من إعادة ضبط كافة البيانات إلى الحالة الافتراضية؟")) {
                 location.reload();
             }
         }
