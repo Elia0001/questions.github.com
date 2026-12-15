@@ -213,7 +213,7 @@
                     <div class="grid grid-cols-3 items-center text-center border-b pb-1.5 mb-2 border-black">
                         <!-- Right Column -->
                         <div id="hdr-r-col" class="text-right space-y-0.5">
-                            <div id="pv-right-1" class="font-bold">إدارة التربية والتعليم</div>
+                            <div id="pv-right-1" class="font-bold">إدارة</div>
                             <div id="pv-right-2">متوسطة عقيل بن أبي طالب</div>
                             <div id="pv-right-3" class="text-xs">للبنين</div>
                         </div>
@@ -284,7 +284,7 @@
             
             <!-- Tabs Header -->
             <div class="flex border-b text-sm font-bold">
-                <button onclick="switchTab('tab-general')" id="btn-tab-general" class="flex-1 py-2 text-center border-b-2 border-amber-500 text-amber-600">الترويسة والتنسيق</button>
+                <button onclick="switchTab('tab-general')" id="btn-tab-general" class="flex-1 py-2 text-center border-b-2 border-amber-500 text-amber-600">رأس الصفحة</button>
                 <button onclick="switchTab('tab-questions')" id="btn-tab-questions" class="flex-1 py-2 text-center text-gray-500 hover:text-gray-700">الأسئلة والأقسام</button>
                 <button onclick="switchTab('tab-footer')" id="btn-tab-footer" class="flex-1 py-2 text-center text-gray-500 hover:text-gray-700">الملاحظات والتذييل</button>
             </div>
@@ -378,13 +378,13 @@
                 <!-- Header Details with Hint Placeholders -->
                 <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-3">
                     <h3 class="font-bold text-xs text-slate-500 uppercase tracking-wider"><i class="fa-solid fa-heading ml-1"></i> الجانب الأيمن (جهة الإدارة)</h3>
-                    <input type="text" id="in-r1" oninput="updateHeader()" class="w-full text-xs p-2 border rounded" placeholder="إدارة التربية والتعليم">
+                    <input type="text" id="in-r1" oninput="updateHeader()" class="w-full text-xs p-2 border rounded" placeholder="إدارة">
                     <input type="text" id="in-r2" oninput="updateHeader()" class="w-full text-xs p-2 border rounded" placeholder="متوسطة عقيل بن أبي طالب">
                     <input type="text" id="in-r3" oninput="updateHeader()" class="w-full text-xs p-2 border rounded" placeholder="للبنين">
                 </div>
 
                 <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-3">
-                    <h3 class="font-bold text-xs text-slate-500 uppercase tracking-wider"><i class="fa-solid fa-align-center ml-1"></i> منتصف الترويسة (كليشة الامتحان)</h3>
+                    <h3 class="font-bold text-xs text-slate-500 uppercase tracking-wider"><i class="fa-solid fa-align-center ml-1"></i> المنتصف (كليشة الامتحان)</h3>
                     <input type="text" id="in-c1" oninput="updateHeader()" class="w-full text-xs p-2 border rounded font-bold" placeholder="أسئلة الامتحان النهائي">
                     <input type="text" id="in-c2" oninput="updateHeader()" class="w-full text-xs p-2 border rounded" placeholder="للعام الدراسي 2025-2026">
                     <input type="text" id="in-c3" oninput="updateHeader()" class="w-full text-xs p-2 border rounded" placeholder="الدور الأول">
@@ -555,7 +555,7 @@
 
         const HEADER_DEFAULTS = {
             ar: {
-                r1: "إدارة التربية والتعليم",
+                r1: "إدارة",
                 r2: "متوسطة عقيل بن أبي طالب",
                 r3: "للبنين",
                 c1: "أسئلة الامتحان النهائي",
@@ -567,7 +567,7 @@
                 wish: "تمنياتنا لكم بالنجاح والتوفيق"
             },
             en: {
-                r1: "Directorate of Education",
+                r1: "Directorate",
                 r2: "Aqeel Bin Abi Talib Intermediate School",
                 r3: "For Boys",
                 c1: "Final Exam Questions",
