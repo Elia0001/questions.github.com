@@ -189,11 +189,18 @@
                 <p class="text-xs text-slate-400">صمم واطبع أسئلتك بسهولة وتنسيق عالي الدقة ( إعداد الاستاذ علي سالم هادي - متوسطة عقيل بن ابي طالب )</p>
             </div>
         </div>
-        <div class="flex items-center gap-2">
-            <button onclick="window.print()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-4 py-2 rounded-lg text-sm transition flex items-center gap-2 shadow">
+        <div class="flex flex-wrap items-center gap-2">
+            <button onclick="exportExamJSON()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-2 rounded-lg text-xs sm:text-sm transition flex items-center gap-1.5 shadow" title="حفظ نسخة قابلة للتعديل على الجهاز">
+                <i class="fa-solid fa-download"></i> حفظ نسخة
+            </button>
+            <button onclick="document.getElementById('import-json-input').click()" class="bg-sky-600 hover:bg-sky-700 text-white font-bold px-3 py-2 rounded-lg text-xs sm:text-sm transition flex items-center gap-1.5 shadow" title="رفع نسخة محفوظة مسبقاً للتعديل">
+                <i class="fa-solid fa-upload"></i> رفع نسخة
+            </button>
+            <input type="file" id="import-json-input" accept=".json,application/json" onchange="importExamJSON(event)" class="hidden">
+            <button onclick="window.print()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs sm:text-sm transition flex items-center gap-2 shadow">
                 <i class="fa-solid fa-print"></i> طباعة / تصدير PDF
             </button>
-            <button onclick="resetData()" class="bg-red-600/30 hover:bg-red-600 text-red-200 hover:text-white border border-red-500/50 px-3 py-2 rounded-lg text-sm transition">
+            <button onclick="resetData()" class="bg-red-600/30 hover:bg-red-600 text-red-200 hover:text-white border border-red-500/50 px-3 py-2 rounded-lg text-xs sm:text-sm transition">
                 <i class="fa-solid fa-rotate-right"></i> إعادة ضبط
             </button>
         </div>
@@ -518,6 +525,8 @@
 
     <!-- Application Script Logic -->
     <script>
+        const STORAGE_KEY = 'exam_builder_saved_state_v1';
+
         // State & Data
         let currentLang = 'ar';
         let pagesCount = 1;
@@ -579,6 +588,146 @@
                 wish: "Good Luck & Best Wishes"
             }
         };
+
+        function collectFullState() {
+            return {
+                version: 1,
+                currentLang,
+                pagesCount,
+                teachers: [...teachers],
+                design: {
+                    fontFamily: document.getElementById('cfg-font-family').value,
+                    fontSize: document.getElementById('cfg-font-size').value,
+                    borderStyle: document.getElementById('cfg-border-style').value,
+                    sepStyle: document.getElementById('cfg-sep-style').value,
+                    secLineStyle: document.getElementById('cfg-sec-line-style').value
+                },
+                header: {
+                    r1: document.getElementById('in-r1').value,
+                    r2: document.getElementById('in-r2').value,
+                    r3: document.getElementById('in-r3').value,
+                    c1: document.getElementById('in-c1').value,
+                    c2: document.getElementById('in-c2').value,
+                    c3: document.getElementById('in-c3').value,
+                    subject: document.getElementById('in-subject').value,
+                    className: document.getElementById('in-class').value,
+                    time: document.getElementById('in-time').value,
+                    date: document.getElementById('in-date').value
+                },
+                footer: {
+                    noteQCount: document.getElementById('in-note-qcount').value,
+                    noteScore: document.getElementById('in-note-score').value,
+                    noteCustom: document.getElementById('in-note-custom').value,
+                    wish: document.getElementById('in-wish').value
+                },
+                examData
+            };
+        }
+
+        function saveAutoState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(collectFullState()));
+            } catch (err) {
+                // Ignore storage quota errors
+            }
+        }
+
+        function applyFullState(state) {
+            if (!state || typeof state !== 'object') return;
+
+            currentLang = state.currentLang === 'en' ? 'en' : 'ar';
+            pagesCount = parseInt(state.pagesCount) === 2 ? 2 : 1;
+            teachers = Array.isArray(state.teachers) && state.teachers.length > 0 ? [...state.teachers] : ["علي سالم"];
+
+            if (state.examData && Array.isArray(state.examData.page1)) {
+                examData = {
+                    page1: state.examData.page1,
+                    page2: Array.isArray(state.examData.page2) ? state.examData.page2 : []
+                };
+            }
+
+            document.getElementById('cfg-lang').value = currentLang;
+            document.getElementById('cfg-pages-count').value = String(pagesCount);
+
+            if (state.design) {
+                if (state.design.fontFamily) document.getElementById('cfg-font-family').value = state.design.fontFamily;
+                if (state.design.fontSize) document.getElementById('cfg-font-size').value = state.design.fontSize;
+                if (state.design.borderStyle) document.getElementById('cfg-border-style').value = state.design.borderStyle;
+                if (state.design.sepStyle) document.getElementById('cfg-sep-style').value = state.design.sepStyle;
+                if (state.design.secLineStyle) document.getElementById('cfg-sec-line-style').value = state.design.secLineStyle;
+            }
+
+            if (state.header) {
+                document.getElementById('in-r1').value = state.header.r1 || '';
+                document.getElementById('in-r2').value = state.header.r2 || '';
+                document.getElementById('in-r3').value = state.header.r3 || '';
+                document.getElementById('in-c1').value = state.header.c1 || '';
+                document.getElementById('in-c2').value = state.header.c2 || '';
+                document.getElementById('in-c3').value = state.header.c3 || '';
+                document.getElementById('in-subject').value = state.header.subject || '';
+                document.getElementById('in-class').value = state.header.className || '';
+                document.getElementById('in-time').value = state.header.time || '';
+                document.getElementById('in-date').value = state.header.date || '';
+            }
+
+            if (state.footer) {
+                document.getElementById('in-note-qcount').value = state.footer.noteQCount || '';
+                document.getElementById('in-note-score').value = state.footer.noteScore || '';
+                document.getElementById('in-note-custom').value = state.footer.noteCustom || '';
+                document.getElementById('in-wish').value = state.footer.wish || '';
+            }
+
+            applyLanguageVisuals();
+            applyPagesVisuals();
+            updateDesign();
+            updateHeader();
+            updateFooter();
+            renderTeachersEditor();
+            renderEditor();
+            renderPreview();
+            saveAutoState();
+        }
+
+        function exportExamJSON() {
+            const state = collectFullState();
+            const subjectPart = (state.header.subject || 'اسئلة').trim().replace(/[\\/:*?"<>|]/g, '_');
+            const classPart = (state.header.className || '').trim().replace(/[\\/:*?"<>|]/g, '_');
+            const datePart = (state.header.date || new Date().toISOString().slice(0, 10)).replace(/[\\/:*?"<>|]/g, '-');
+            const fileName = `اسئلة_${subjectPart}${classPart ? '_' + classPart : ''}_${datePart}.json`;
+
+            const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function importExamJSON(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!parsed || !parsed.examData || !Array.isArray(parsed.examData.page1)) {
+                        alert("الملف المحدد لا يمثل نسخة صالحة من منشئ الأسئلة الامتحانية.");
+                        return;
+                    }
+                    applyFullState(parsed);
+                    alert("تم رفع النسخة بنجاح ويمكنك التعديل عليها الآن.");
+                } catch (err) {
+                    alert("تعذر قراءة الملف. تأكد من أنه ملف JSON سليم.");
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file, 'utf-8');
+        }
 
         function hasListItemsType(qType) {
             return qType === 'mcq' || qType === 'tf' || qType === 'define';
@@ -673,10 +822,22 @@
         }
 
         window.onload = function() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    applyFullState(JSON.parse(saved));
+                    return;
+                }
+            } catch (err) {
+                // Fallback to default state
+            }
+            applyLanguageVisuals();
+            applyPagesVisuals();
             renderTeachersEditor();
             renderEditor();
             renderPreview();
             updateFooter();
+            saveAutoState();
         };
 
         function switchTab(tabId) {
@@ -723,11 +884,10 @@
             updateQuestionNumbers();
             renderEditor();
             renderPreview();
+            saveAutoState();
         }
 
-        // Language Toggle Logic
-        function toggleLanguage() {
-            currentLang = document.getElementById('cfg-lang').value;
+        function applyLanguageVisuals() {
             const isEn = currentLang === 'en';
             const defs = HEADER_DEFAULTS[currentLang];
 
@@ -766,17 +926,9 @@
                 document.getElementById('lbl-date').innerText = "التاريخ:";
                 document.getElementById('pv-turn-over').innerText = "اقلب الورقة ⤶";
             }
-
-            updateQuestionNumbers();
-            updateHeader();
-            updateFooter();
-            renderEditor();
-            renderPreview();
         }
 
-        // Page Control Logic
-        function togglePagesCount() {
-            pagesCount = parseInt(document.getElementById('cfg-pages-count').value);
+        function applyPagesVisuals() {
             const p2Sheet = document.getElementById('exam-sheet-p2');
             const p2Editor = document.getElementById('p2-editor-container');
             const turnOverLabel = document.getElementById('pv-turn-over');
@@ -788,10 +940,6 @@
                 p2Editor.classList.remove('hidden');
                 turnOverLabel.classList.remove('hidden');
                 p1FooterContent.classList.add('hidden');
-
-                if (examData.page2.length === 0) {
-                    addQuestion(2);
-                }
             } else {
                 p2Sheet.classList.add('hidden');
                 p2Sheet.classList.add('print-hidden');
@@ -799,9 +947,42 @@
                 turnOverLabel.classList.add('hidden');
                 p1FooterContent.classList.remove('hidden');
             }
+        }
+
+        // Language Toggle Logic
+        function toggleLanguage() {
+            currentLang = document.getElementById('cfg-lang').value;
+            applyLanguageVisuals();
+            updateQuestionNumbers();
+            updateHeader();
+            updateFooter();
+            renderEditor();
+            renderPreview();
+            saveAutoState();
+        }
+
+        // Page Control Logic
+        function togglePagesCount() {
+            pagesCount = parseInt(document.getElementById('cfg-pages-count').value);
+            if (pagesCount === 2 && examData.page2.length === 0) {
+                examData.page2.push({
+                    id: 'q_' + Date.now(),
+                    type: 'question',
+                    num: '',
+                    text: '',
+                    score: '20',
+                    scoreLocked: false,
+                    qType: 'essay',
+                    defineLayout: 'vertical',
+                    items: [],
+                    subs: []
+                });
+            }
+            applyPagesVisuals();
             updateQuestionNumbers();
             renderEditor();
             renderPreview();
+            saveAutoState();
         }
 
         function updateHeader() {
@@ -818,6 +999,7 @@
             document.getElementById('pv-left-class').innerText = document.getElementById('in-class').value || defs.class;
             document.getElementById('pv-left-time').innerText = document.getElementById('in-time').value || defs.time;
             document.getElementById('pv-left-date').innerText = document.getElementById('in-date').value || "2026/06/15";
+            saveAutoState();
         }
 
         function updateFooter() {
@@ -845,6 +1027,7 @@
             document.getElementById('pv-p2-wish').innerText = wishText;
 
             renderTeachersPreview();
+            saveAutoState();
         }
 
         // Teachers Dynamic Functions
@@ -852,6 +1035,7 @@
             teachers.push("");
             renderTeachersEditor();
             renderTeachersPreview();
+            saveAutoState();
         }
 
         function deleteTeacher(index) {
@@ -859,6 +1043,7 @@
                 teachers.splice(index, 1);
                 renderTeachersEditor();
                 renderTeachersPreview();
+                saveAutoState();
             } else {
                 alert("يجب إبقاء مدرس واحد على الأقل.");
             }
@@ -872,7 +1057,7 @@
                 div.className = "flex items-center gap-2";
                 div.innerHTML = `
                     <span class="text-xs font-bold text-slate-500 w-16">${idx + 1}. المدرس:</span>
-                    <input type="text" value="${escapeAttr(tName)}" placeholder="اسم المدرس" oninput="teachers[${idx}] = this.value; renderTeachersPreview();" class="flex-1 text-xs p-2 border rounded">
+                    <input type="text" value="${escapeAttr(tName)}" placeholder="اسم المدرس" oninput="teachers[${idx}] = this.value; renderTeachersPreview(); saveAutoState();" class="flex-1 text-xs p-2 border rounded">
                     ${teachers.length > 1 ? `<button onclick="deleteTeacher(${idx})" class="text-red-500 hover:text-red-700 text-xs p-1"><i class="fa-solid fa-trash"></i></button>` : ''}
                 `;
                 container.appendChild(div);
@@ -907,6 +1092,7 @@
                 sheet.classList.add(document.getElementById('cfg-border-style').value);
             });
             renderPreview();
+            saveAutoState();
         }
 
         // Section & Question Operations
@@ -920,6 +1106,7 @@
             updateQuestionNumbers();
             renderEditor();
             renderPreview();
+            saveAutoState();
         }
 
         function addQuestion(page) {
@@ -939,6 +1126,7 @@
             updateQuestionNumbers();
             renderEditor();
             renderPreview();
+            saveAutoState();
         }
 
         function addSubQuestion(page, qIndex) {
@@ -949,7 +1137,6 @@
             const question = targetList[qIndex];
             const currentSubs = question.subs;
 
-            // Keep parent score if user set/locked it; only auto-sum if not manually locked
             if (question.score && String(question.score).trim() !== '' && currentSubs.length === 0) {
                 question.scoreLocked = true;
             }
@@ -971,6 +1158,7 @@
             }
             renderEditor();
             renderPreview();
+            saveAutoState();
         }
 
         function addQuestionItem(page, qIndex) {
@@ -978,6 +1166,7 @@
             targetList[qIndex].items.push({ text: '' });
             renderEditor();
             renderPreview();
+            saveAutoState();
         }
 
         function addSubItem(page, qIndex, subIndex) {
@@ -985,6 +1174,7 @@
             targetList[qIndex].subs[subIndex].items.push({ text: '' });
             renderEditor();
             renderPreview();
+            saveAutoState();
         }
 
         function deleteItem(page, index) {
@@ -993,6 +1183,7 @@
             updateQuestionNumbers();
             renderEditor();
             renderPreview();
+            saveAutoState();
         }
 
         function deleteSubQuestion(page, qIndex, subIndex) {
@@ -1001,6 +1192,7 @@
             calculateQuestionScore(page, qIndex, true);
             renderEditor();
             renderPreview();
+            saveAutoState();
         }
 
         function deleteQuestionItem(page, qIndex, itemIndex) {
@@ -1008,6 +1200,7 @@
             targetList[qIndex].items.splice(itemIndex, 1);
             renderEditor();
             renderPreview();
+            saveAutoState();
         }
 
         function deleteSubItem(page, qIndex, subIndex, itemIndex) {
@@ -1015,6 +1208,7 @@
             targetList[qIndex].subs[subIndex].items.splice(itemIndex, 1);
             renderEditor();
             renderPreview();
+            saveAutoState();
         }
 
         function handleMainTypeChange(page, qIndex, newType) {
@@ -1027,6 +1221,7 @@
             }
             renderEditor();
             renderPreview();
+            saveAutoState();
         }
 
         function handleSubTypesChange(page, qIndex, subIndex, newType) {
@@ -1039,6 +1234,7 @@
             }
             renderEditor();
             renderPreview();
+            saveAutoState();
         }
 
         function onMainScoreInput(page, qIndex, val) {
@@ -1047,6 +1243,7 @@
             q.score = val;
             q.scoreLocked = val.trim() !== '';
             renderPreview();
+            saveAutoState();
         }
 
         function calculateQuestionScore(page, qIndex, forceSum = false) {
@@ -1064,6 +1261,7 @@
             }
             renderEditor();
             renderPreview();
+            saveAutoState();
         }
 
         function renderListItemsPreview(items, qType, layout) {
@@ -1114,7 +1312,7 @@
                     secDiv.innerHTML = `
                         <div class="flex items-center gap-2 flex-1">
                             <i class="fa-solid fa-folder text-amber-600"></i>
-                            <input type="text" value="${escapeAttr(item.title)}" oninput="examData.page${page}[${index}].title = this.value; renderPreview();" class="w-full text-xs p-1.5 border rounded font-bold" placeholder="عنوان القسم (مثال: القواعد ، Section A)">
+                            <input type="text" value="${escapeAttr(item.title)}" oninput="examData.page${page}[${index}].title = this.value; renderPreview(); saveAutoState();" class="w-full text-xs p-1.5 border rounded font-bold" placeholder="عنوان القسم (مثال: القواعد ، Section A)">
                         </div>
                         ${moveButtonsHtml}
                         <button onclick="deleteItem(${page}, ${index})" class="text-red-500 hover:text-red-700 text-xs p-1"><i class="fa-solid fa-trash"></i></button>
@@ -1129,7 +1327,7 @@
                         const layoutSelectHtml = item.qType === 'define' ? `
                             <div class="flex items-center gap-1 mr-auto">
                                 <span class="text-[11px] text-slate-600 font-semibold">التخطيط:</span>
-                                <select onchange="examData.page${page}[${index}].defineLayout = this.value; renderPreview();" class="text-[11px] p-1 border rounded bg-white font-bold">
+                                <select onchange="examData.page${page}[${index}].defineLayout = this.value; renderPreview(); saveAutoState();" class="text-[11px] p-1 border rounded bg-white font-bold">
                                     <option value="vertical" ${(item.defineLayout || 'vertical') === 'vertical' ? 'selected' : ''}>عمودي</option>
                                     <option value="horizontal" ${item.defineLayout === 'horizontal' ? 'selected' : ''}>أفقي</option>
                                 </select>
@@ -1141,7 +1339,7 @@
                             mainQuestionItemsHtml += `
                                 <div class="flex items-center gap-1">
                                     <span class="text-xs font-bold text-gray-500">${itemIdx + 1}.</span>
-                                    <input type="text" value="${escapeAttr(qItem.text)}" oninput="examData.page${page}[${index}].items[${itemIdx}].text = this.value; renderPreview();" class="flex-1 text-xs p-1 border rounded" placeholder="${item.qType === 'define' ? 'المصطلح أو التعريف هنا...' : 'نص الفقرة أو المعادلة ($...$)'}">
+                                    <input type="text" value="${escapeAttr(qItem.text)}" oninput="examData.page${page}[${index}].items[${itemIdx}].text = this.value; renderPreview(); saveAutoState();" class="flex-1 text-xs p-1 border rounded" placeholder="${item.qType === 'define' ? 'المصطلح أو التعريف هنا...' : 'نص الفقرة أو المعادلة ($...$)'}">
                                     <button onclick="deleteQuestionItem(${page}, ${index}, ${itemIdx})" class="text-red-400 text-xs"><i class="fa-solid fa-xmark"></i></button>
                                 </div>
                             `;
@@ -1161,7 +1359,7 @@
                             const subLayoutSelectHtml = sub.qType === 'define' ? `
                                 <div class="flex items-center gap-1 mr-auto">
                                     <span class="text-[11px] text-slate-600 font-semibold">التخطيط:</span>
-                                    <select onchange="examData.page${page}[${index}].subs[${subIdx}].defineLayout = this.value; renderPreview();" class="text-[11px] p-1 border rounded bg-white font-bold">
+                                    <select onchange="examData.page${page}[${index}].subs[${subIdx}].defineLayout = this.value; renderPreview(); saveAutoState();" class="text-[11px] p-1 border rounded bg-white font-bold">
                                         <option value="vertical" ${(sub.defineLayout || 'vertical') === 'vertical' ? 'selected' : ''}>عمودي</option>
                                         <option value="horizontal" ${sub.defineLayout === 'horizontal' ? 'selected' : ''}>أفقي</option>
                                     </select>
@@ -1173,7 +1371,7 @@
                                 itemsListHtml += `
                                     <div class="flex items-center gap-1">
                                         <span class="text-xs font-bold text-gray-500">${itemIdx + 1}.</span>
-                                        <input type="text" value="${escapeAttr(subItem.text)}" oninput="examData.page${page}[${index}].subs[${subIdx}].items[${itemIdx}].text = this.value; renderPreview();" class="flex-1 text-xs p-1 border rounded" placeholder="${sub.qType === 'define' ? 'المصطلح أو التعريف الفرعي...' : 'نص الفقرة الفرعية أو المعادلة ($...$)'}">
+                                        <input type="text" value="${escapeAttr(subItem.text)}" oninput="examData.page${page}[${index}].subs[${subIdx}].items[${itemIdx}].text = this.value; renderPreview(); saveAutoState();" class="flex-1 text-xs p-1 border rounded" placeholder="${sub.qType === 'define' ? 'المصطلح أو التعريف الفرعي...' : 'نص الفقرة الفرعية أو المعادلة ($...$)'}">
                                         <button onclick="deleteSubItem(${page}, ${index}, ${subIdx}, ${itemIdx})" class="text-red-400 text-xs"><i class="fa-solid fa-xmark"></i></button>
                                     </div>
                                 `;
@@ -1189,8 +1387,8 @@
                         subsHtml += `
                             <div class="bg-white p-2 rounded border border-gray-200 space-y-2">
                                 <div class="flex items-center gap-2">
-                                    <input type="text" value="${escapeAttr(sub.label)}" oninput="examData.page${page}[${index}].subs[${subIdx}].label = this.value; renderPreview();" class="w-12 text-xs p-1 border rounded text-center font-bold" placeholder="أ / A">
-                                    <input type="text" value="${escapeAttr(sub.text)}" oninput="examData.page${page}[${index}].subs[${subIdx}].text = this.value; renderPreview();" class="flex-1 text-xs p-1 border rounded" placeholder="نص الفرع أو المعادلة ($...$)">
+                                    <input type="text" value="${escapeAttr(sub.label)}" oninput="examData.page${page}[${index}].subs[${subIdx}].label = this.value; renderPreview(); saveAutoState();" class="w-12 text-xs p-1 border rounded text-center font-bold" placeholder="أ / A">
+                                    <input type="text" value="${escapeAttr(sub.text)}" oninput="examData.page${page}[${index}].subs[${subIdx}].text = this.value; renderPreview(); saveAutoState();" class="flex-1 text-xs p-1 border rounded" placeholder="نص الفرع أو المعادلة ($...$)">
                                     <input type="text" value="${escapeAttr(sub.score)}" oninput="examData.page${page}[${index}].subs[${subIdx}].score = this.value; calculateQuestionScore(${page}, ${index}, true);" class="w-14 text-xs p-1 border rounded text-center" placeholder="درجة">
                                     <button onclick="deleteSubQuestion(${page}, ${index}, ${subIdx})" class="text-red-500 text-xs"><i class="fa-solid fa-trash"></i></button>
                                 </div>
@@ -1223,7 +1421,7 @@
                         </div>
 
                         <div class="space-y-2 bg-white p-2 rounded border border-gray-200">
-                            <input type="text" value="${escapeAttr(item.text)}" oninput="examData.page${page}[${index}].text = this.value; renderPreview();" class="w-full text-xs p-1.5 border rounded font-semibold" placeholder="نص السؤال الرئيسي (استخدم $...$ للمعادلات)">
+                            <input type="text" value="${escapeAttr(item.text)}" oninput="examData.page${page}[${index}].text = this.value; renderPreview(); saveAutoState();" class="w-full text-xs p-1.5 border rounded font-semibold" placeholder="نص السؤال الرئيسي (استخدم $...$ للمعادلات)">
                             ${item.subs.length === 0 ? `
                             <div class="flex items-center gap-2">
                                 <label class="text-[11px] text-gray-500">نوع السؤال المباشر:</label>
@@ -1335,6 +1533,9 @@
 
         function resetData() {
             if (confirm("هل أنت متأكد من إعادة ضبط كافة البيانات إلى الحالة الافتراضية؟")) {
+                try {
+                    localStorage.removeItem(STORAGE_KEY);
+                } catch (err) {}
                 location.reload();
             }
         }
