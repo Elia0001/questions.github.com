@@ -616,6 +616,7 @@
                 id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
                 type: 'question',
                 num,
+                promotedSub: null,
                 text: '',
                 passageText: '',
                 dropWords: '',
@@ -692,7 +693,7 @@
 
         function collectFullState() {
             return {
-                version: 9,
+                version: 10,
                 currentLang,
                 pagesCount,
                 teachers: [...teachers],
@@ -1046,21 +1047,32 @@
             const question = targetList[qIndex];
             if (!question || !Array.isArray(question.subs) || !question.subs[subIndex]) return;
 
-            const sub = question.subs[subIndex];
-            const subText = (sub.text || '').trim();
-            const qText = (question.text || '').trim();
+            const [sub] = question.subs.splice(subIndex, 1);
+            question.promotedSub = {
+                label: sub.label || getSubLabel(0),
+                text: sub.text || '',
+                score: sub.score || ''
+            };
 
-            if (!qText) {
-                question.text = subText;
-            } else if (subText) {
-                question.text = `${qText} - ${subText}`;
-            }
+            relabelSubs(question);
+            renderEditor();
+            renderPreview();
+            saveAutoState();
+        }
 
-            if (sub.score && String(sub.score).trim() !== '' && (!question.score || String(question.score).trim() === '')) {
-                question.score = sub.score;
-            }
+        function demotePromotedSub(page, qIndex) {
+            const targetList = page === 1 ? examData.page1 : examData.page2;
+            const question = targetList[qIndex];
+            if (!question || !question.promotedSub) return;
 
-            question.subs.splice(subIndex, 1);
+            const pSub = question.promotedSub;
+            question.promotedSub = null;
+
+            const restoredSub = createDefaultSub(pSub.label || getSubLabel(0));
+            restoredSub.text = pSub.text || '';
+            restoredSub.score = pSub.score || '10';
+
+            question.subs.unshift(restoredSub);
             relabelSubs(question);
             rollupSubsToQuestion(question);
 
@@ -1433,9 +1445,9 @@
             const question = targetList[qIndex];
             if (!question) return;
 
-            if (subIdx !== null) {
+            if (subIdx !== null && subIdx !== undefined) {
                 const sub = question.subs[subIdx];
-                if (sub.qType === 'essay') {
+                if (sub && sub.qType === 'essay') {
                     const itemsSum = sumItemsScores(sub.items);
                     if (itemsSum !== null) {
                         sub.score = String(itemsSum);
@@ -1701,6 +1713,8 @@
                 ? `addSubItem(${page}, ${qIndex}, ${subIdx})`
                 : `addQuestionItem(${page}, ${qIndex})`;
 
+            const subArgForSync = subIdx !== null ? subIdx : 'null';
+
             let html = `<div class="mt-2 space-y-1.5 pr-3 border-r-2 border-slate-300">`;
             items.forEach((it, itemIdx) => {
                 const delFn = subIdx !== null
@@ -1717,7 +1731,7 @@
                     : '';
 
                 const itemScoreInput = qType === 'essay'
-                    ? `<input type="text" value="${escapeAttr(it.score || '')}" oninput="${itemPath.list}[${itemIdx}].score = this.value; syncScoresFromItems(${page}, ${qIndex}, ${subIdx});" class="w-14 text-xs p-1 border rounded text-center bg-amber-50/60" placeholder="درجة">`
+                    ? `<input type="text" value="${escapeAttr(it.score || '')}" oninput="${itemPath.list}[${itemIdx}].score = this.value; syncScoresFromItems(${page}, ${qIndex}, ${subArgForSync});" class="w-14 text-xs p-1 border rounded text-center bg-amber-50/60" placeholder="درجة">`
                     : '';
 
                 html += `
@@ -1784,6 +1798,14 @@
                     const isMainEssay = item.qType === 'essay';
                     const showMainPassage = isMainEssay && Boolean(item._showPassage || (item.passageText && item.passageText.trim() !== ''));
                     const showMainDropWords = isMainEssay && Boolean(item._showDropWords || (item.dropWords && item.dropWords.trim() !== ''));
+
+                    const promotedBarHtml = item.promotedSub ? `
+                        <div class="flex items-center gap-1.5 bg-indigo-50/90 border border-indigo-200 p-1.5 rounded">
+                            <button type="button" onclick="demotePromotedSub(${page}, ${index})" class="text-[11px] px-1.5 py-0.5 rounded border text-indigo-700 hover:bg-indigo-100 border-indigo-300 bg-white font-bold" title="إرجاع الفرع إلى قائمة الفروع">▼</button>
+                            <span class="text-xs font-bold text-indigo-900 bg-white px-2 py-0.5 rounded border border-indigo-200">${escapeAttr(item.promotedSub.label)}</span>
+                            <input type="text" value="${escapeAttr(item.promotedSub.text || '')}" oninput="examData.page${page}[${index}].promotedSub.text = this.value; renderPreview(); saveAutoState();" class="flex-1 text-xs p-1 border rounded bg-white" placeholder="نص الفرع المرفوع للسؤال (مثلاً: أجب عن فرعين فقط : أو نص السؤال)">
+                        </div>
+                    ` : '';
 
                     const mainPassageHtml = showMainPassage ? `
                         <div class="mt-2">
@@ -1912,7 +1934,8 @@
                         </div>
 
                         <div class="space-y-2 bg-white p-2 rounded border border-gray-200">
-                            <input type="text" value="${escapeAttr(item.text)}" oninput="examData.page${page}[${index}].text = this.value; renderPreview(); saveAutoState();" class="w-full text-xs p-1.5 border rounded font-semibold" placeholder="نص السؤال الرئيسي (كتلة مستقلة عن الفروع)">
+                            ${promotedBarHtml}
+                            <input type="text" value="${escapeAttr(item.text)}" oninput="examData.page${page}[${index}].text = this.value; renderPreview(); saveAutoState();" class="w-full text-xs p-1.5 border rounded font-semibold" placeholder="نص السؤال الرئيسي">
                             <div class="flex flex-wrap items-center gap-2">
                                 <label class="text-[11px] text-gray-500">نوع السؤال:</label>
                                 <select onchange="handleMainTypeChange(${page},${index}, this.value)" class="text-xs p-1 border rounded bg-gray-50">
@@ -1951,18 +1974,29 @@
             renderMath();
         }
 
-        function renderQuestionMainBlock(item, scoreStr, scoreMargin, mainPassageRender, mainDropWordsRender, mainTableRender, mainItemsRender, hasSubs) {
-            const qTextDisplay = formatExamText(item.text) || (!hasSubs ? (currentLang === 'en' ? 'Question text...' : 'نص السؤال المباشر...') : '');
-            const hasHeaderText = Boolean((item.text && item.text.trim() !== '') || !hasSubs);
+        function buildQuestionHeaderPrefix(item) {
+            const pSub = item.promotedSub;
+            if (!pSub) {
+                return `<span class="font-bold">${item.num}:</span>`;
+            }
+            const pLabel = formatExamText(pSub.label || getSubLabel(0));
+            const pText = pSub.text && pSub.text.trim() !== '' ? ` ${formatExamText(pSub.text)}` : '';
+            return `<span class="font-bold">${item.num} / ${pLabel}:</span>${pText}`;
+        }
 
-            const headerRowHtml = hasHeaderText ? `
+        function renderQuestionMainBlock(item, scoreStr, scoreMargin, mainPassageRender, mainDropWordsRender, mainTableRender, mainItemsRender, hasSubs) {
+            const prefixHtml = buildQuestionHeaderPrefix(item);
+            const qTextFormatted = item.text && item.text.trim() !== '' ? formatExamText(item.text) : '';
+            const fallbackText = !hasSubs && !item.promotedSub && !qTextFormatted
+                ? (currentLang === 'en' ? 'Question text...' : 'نص السؤال المباشر...')
+                : '';
+
+            const bodyPart = [qTextFormatted, fallbackText].filter(Boolean).join(' ');
+            const separatorSpace = bodyPart ? ' ' : '';
+
+            const headerRowHtml = `
                 <div class="flex justify-between items-start">
-                    <div class="flex-1"><span class="font-bold">${item.num}:</span> ${qTextDisplay}</div>
-                    <span class="font-bold text-xs whitespace-nowrap ${scoreMargin}">${scoreStr}</span>
-                </div>
-            ` : `
-                <div class="flex justify-between items-start">
-                    <div class="flex-1"><span class="font-bold">${item.num}:</span></div>
+                    <div class="flex-1">${prefixHtml}${separatorSpace}${bodyPart}</div>
                     <span class="font-bold text-xs whitespace-nowrap ${scoreMargin}">${scoreStr}</span>
                 </div>
             `;
