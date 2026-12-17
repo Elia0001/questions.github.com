@@ -41,12 +41,36 @@
             text-underline-offset: 3px;
         }
 
+        .exam-items-vertical {
+            display: flex;
+            flex-direction: column;
+            gap: 0.2rem;
+        }
+
+        .exam-items-horizontal {
+            display: flex;
+            flex-direction: row;
+            flex-wrap: wrap;
+            align-items: baseline;
+            column-gap: 1.5rem;
+            row-gap: 0.35rem;
+        }
+
         .exam-item-row {
             display: flex;
             justify-content: space-between;
             align-items: baseline;
             gap: 0.5rem;
+        }
+
+        .exam-item-vertical-row {
             width: 100%;
+        }
+
+        .exam-item-horizontal-row {
+            flex: 0 1 auto;
+            min-width: 140px;
+            max-width: 100%;
         }
 
         .exam-item-main {
@@ -709,7 +733,7 @@
 
         function collectFullState() {
             return {
-                version: 13,
+                version: 14,
                 currentLang,
                 pagesCount,
                 teachers: [...teachers],
@@ -1655,23 +1679,27 @@
             const dirSpacing = currentLang === 'en' ? 'pl-4' : 'pr-4';
             const scoreMargin = currentLang === 'en' ? 'ml-2' : 'mr-2';
             const isEssay = qType === 'essay';
-            const fallbackDots = layout === 'horizontal' ? '....................' : '................................';
+            const isHorizontal = layout === 'horizontal';
+            const fallbackDots = isHorizontal ? '..................' : '................................';
 
-            const wrapCls = layout === 'horizontal'
-                ? `${dirSpacing} flex flex-wrap gap-x-6 gap-y-1 my-1`
-                : `${dirSpacing} space-y-0.5 my-1`;
+            const containerCls = isHorizontal
+                ? `${dirSpacing} exam-items-horizontal my-1`
+                : `${dirSpacing} exam-items-vertical my-1`;
 
-            let html = `<div class="${wrapCls}">`;
+            const rowCls = isHorizontal
+                ? 'exam-item-row exam-item-horizontal-row'
+                : 'exam-item-row exam-item-vertical-row';
+
+            let html = `<div class="${containerCls}">`;
             items.forEach((it, idx) => {
                 const ch = qType === 'mcq' ? formatItemChoices(it.choices, qType) : '';
                 const itemBody = formatExamText(it.text) || fallbackDots;
                 const itemScoreHtml = (isEssay && it.score && String(it.score).trim() !== '')
                     ? `<span class="text-xs font-bold whitespace-nowrap ${scoreMargin}">(${formatScore(it.score)})</span>`
                     : '';
-                const widthCls = layout === 'horizontal' ? 'min-w-[130px]' : 'w-full';
 
                 html += `
-                    <div class="${widthCls} exam-item-row">
+                    <div class="${rowCls}">
                         <div class="exam-item-main">
                             <span class="font-bold shrink-0">${idx + 1}.</span>
                             <span class="flex-1">${itemBody}${ch}</span>
