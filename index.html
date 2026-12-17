@@ -647,7 +647,7 @@
 
         function collectFullState() {
             return {
-                version: 5,
+                version: 6,
                 currentLang,
                 pagesCount,
                 teachers: [...teachers],
@@ -1225,7 +1225,6 @@
 
             const newSub = createDefaultSub(nextLabel);
 
-            // Preserve main question's passage, dropWords, table, and items by migrating to first sub when transitioning from direct question
             if (wasEmptySubs) {
                 const hasMainContent =
                     (question.passageText && question.passageText.trim() !== '') ||
@@ -1334,7 +1333,6 @@
             tbl.cells = nextCells;
         }
 
-        // Score rollup: Essay Items -> Sub -> Main Question (always sums subs into main question)
         function sumItemsScores(items) {
             if (!Array.isArray(items) || items.length === 0) return null;
             let hasAny = false;
@@ -1883,6 +1881,55 @@
             renderMath();
         }
 
+        function renderSubPreviewBlock(item, sub, subIdx, isFirstMerged) {
+            const scoreMargin = currentLang === 'en' ? 'ml-2' : 'mr-2';
+            const subScoreFormatted = sub.score !== '' && sub.score !== undefined ? formatScore(sub.score) : '';
+            const subScore = subScoreFormatted ? `(${subScoreFormatted})` : '';
+            const scoreFormatted = item.score !== '' && item.score !== undefined ? formatScore(item.score) : '';
+            const scoreStr = scoreFormatted ? `(${scoreFormatted})` : '';
+
+            const subPassageRender = sub.qType === 'essay' ? renderPassagePreview(sub.passageText) : '';
+            const subDropWordsRender = sub.qType === 'essay' ? renderDropWordsPreview(sub.dropWords) : '';
+            const subTableRender = sub.qType === 'essay' ? renderTablePreview(sub.table) : '';
+            const itemsRender = renderListItemsPreview(
+                sub.items,
+                sub.qType,
+                sub.itemLayout || 'vertical'
+            );
+
+            if (isFirstMerged) {
+                return `
+                    <div>
+                        <div class="flex justify-between items-start">
+                            <div class="flex-1">
+                                <span class="font-bold">${item.num}:</span> <span class="font-bold">${sub.label})</span> ${formatExamText(sub.text) || (currentLang === 'en' ? 'Sub-question text...' : 'نص الفرع...')}
+                            </div>
+                            <span class="font-bold text-xs whitespace-nowrap ${scoreMargin}">${scoreStr}</span>
+                        </div>
+                        ${subPassageRender}
+                        ${subDropWordsRender}
+                        ${subTableRender}
+                        ${itemsRender}
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="mt-1">
+                    <div class="flex justify-between items-start">
+                        <div class="flex-1">
+                            <span class="font-bold">${sub.label})</span> ${formatExamText(sub.text) || (currentLang === 'en' ? 'Sub-question text...' : 'نص الفرع...')}
+                        </div>
+                        <span class="text-xs font-bold whitespace-nowrap ${scoreMargin}">${subScore}</span>
+                    </div>
+                    ${subPassageRender}
+                    ${subDropWordsRender}
+                    ${subTableRender}
+                    ${itemsRender}
+                </div>
+            `;
+        }
+
         function renderPreviewForPage(page, containerId) {
             const container = document.getElementById(containerId);
             const sepClass = document.getElementById('cfg-sep-style').value;
@@ -1903,21 +1950,21 @@
                     const qBlock = document.createElement('div');
                     qBlock.className = `pb-1.5 ${sepClass}`;
 
-                    let scoreFormatted = item.score !== '' && item.score !== undefined ? formatScore(item.score) : '';
-                    let scoreStr = scoreFormatted ? `(${scoreFormatted})` : '';
+                    const scoreFormatted = item.score !== '' && item.score !== undefined ? formatScore(item.score) : '';
+                    const scoreStr = scoreFormatted ? `(${scoreFormatted})` : '';
+
+                    const mainPassageRender = item.qType === 'essay' ? renderPassagePreview(item.passageText) : '';
+                    const mainDropWordsRender = item.qType === 'essay' ? renderDropWordsPreview(item.dropWords) : '';
+                    const mainTableRender = item.qType === 'essay' ? renderTablePreview(item.table) : '';
+                    const mainItemsRender = renderListItemsPreview(
+                        item.items,
+                        item.qType,
+                        item.itemLayout || 'vertical'
+                    );
 
                     let contentHtml = '';
 
                     if (item.subs.length === 0) {
-                        const mainPassageRender = item.qType === 'essay' ? renderPassagePreview(item.passageText) : '';
-                        const mainDropWordsRender = item.qType === 'essay' ? renderDropWordsPreview(item.dropWords) : '';
-                        const mainTableRender = item.qType === 'essay' ? renderTablePreview(item.table) : '';
-                        const mainItemsRender = renderListItemsPreview(
-                            item.items,
-                            item.qType,
-                            item.itemLayout || 'vertical'
-                        );
-
                         contentHtml = `
                             <div class="flex justify-between items-start">
                                 <div class="flex-1"><span class="font-bold">${item.num}:</span> ${formatExamText(item.text) || (currentLang === 'en' ? 'Question text...' : 'نص السؤال المباشر...')}</div>
@@ -1931,62 +1978,45 @@
                     } else {
                         const mainTextTrimmed = (item.text || '').trim();
                         const mergeFirstSub = mainTextTrimmed === '' && item.subs.length > 0;
-
-                        let subsHtml = '';
-                        item.subs.forEach((sub, subIdx) => {
-                            let subScoreFormatted = sub.score !== '' && sub.score !== undefined ? formatScore(sub.score) : '';
-                            let subScore = subScoreFormatted ? `(${subScoreFormatted})` : '';
-
-                            const subPassageRender = sub.qType === 'essay' ? renderPassagePreview(sub.passageText) : '';
-                            const subDropWordsRender = sub.qType === 'essay' ? renderDropWordsPreview(sub.dropWords) : '';
-                            const subTableRender = sub.qType === 'essay' ? renderTablePreview(sub.table) : '';
-                            const itemsRender = renderListItemsPreview(
-                                sub.items,
-                                sub.qType,
-                                sub.itemLayout || 'vertical'
-                            );
-
-                            if (mergeFirstSub && subIdx === 0) {
-                                subsHtml += `
-                                    <div>
-                                        <div class="flex justify-between items-start">
-                                            <div class="flex-1">
-                                                <span class="font-bold">${item.num}:</span> <span class="font-bold">${sub.label})</span> ${formatExamText(sub.text) || (currentLang === 'en' ? 'Sub-question text...' : 'نص الفرع...')}
-                                            </div>
-                                            <span class="font-bold text-xs whitespace-nowrap ${scoreMargin}">${scoreStr}</span>
-                                        </div>
-                                        ${subPassageRender}
-                                        ${subDropWordsRender}
-                                        ${subTableRender}
-                                        ${itemsRender}
-                                    </div>
-                                `;
-                            } else {
-                                subsHtml += `
-                                    <div class="mt-1">
-                                        <div class="flex justify-between items-start">
-                                            <div class="flex-1">
-                                                <span class="font-bold">${sub.label})</span> ${formatExamText(sub.text) || (currentLang === 'en' ? 'Sub-question text...' : 'نص الفرع...')}
-                                            </div>
-                                            <span class="text-xs font-bold whitespace-nowrap ${scoreMargin}">${subScore}</span>
-                                        </div>
-                                        ${subPassageRender}
-                                        ${subDropWordsRender}
-                                        ${subTableRender}
-                                        ${itemsRender}
-                                    </div>
-                                `;
-                            }
-                        });
+                        const firstSub = item.subs[0];
+                        const firstSubHasMigratedBody =
+                            firstSub &&
+                            ((firstSub.passageText && firstSub.passageText.trim() !== '') ||
+                             (firstSub.dropWords && firstSub.dropWords.trim() !== '') ||
+                             Boolean(firstSub.table) ||
+                             (Array.isArray(firstSub.items) && firstSub.items.length > 0));
 
                         if (mergeFirstSub) {
-                            contentHtml = `<div class="space-y-1">${subsHtml}</div>`;
+                            const firstSubHtml = renderSubPreviewBlock(item, firstSub, 0, true);
+                            const remainingSubsHtml = item.subs
+                                .slice(1)
+                                .map((sub, idx) => renderSubPreviewBlock(item, sub, idx + 1, false))
+                                .join('');
+
+                            contentHtml = `
+                                <div class="space-y-1">
+                                    ${firstSubHtml}
+                                    ${mainPassageRender}
+                                    ${mainDropWordsRender}
+                                    ${mainTableRender}
+                                    ${mainItemsRender}
+                                    ${remainingSubsHtml}
+                                </div>
+                            `;
                         } else {
+                            const subsHtml = item.subs
+                                .map((sub, subIdx) => renderSubPreviewBlock(item, sub, subIdx, false))
+                                .join('');
+
                             contentHtml = `
                                 <div class="flex justify-between items-start">
                                     <div class="flex-1"><span class="font-bold">${item.num}:</span> ${formatExamText(item.text)}</div>
                                     <span class="font-bold text-xs whitespace-nowrap ${scoreMargin}">${scoreStr}</span>
                                 </div>
+                                ${mainPassageRender}
+                                ${mainDropWordsRender}
+                                ${mainTableRender}
+                                ${mainItemsRender}
                                 <div class="space-y-1 mt-0.5">
                                     ${subsHtml}
                                 </div>
