@@ -41,16 +41,20 @@
             text-underline-offset: 3px;
         }
 
-        /* Keep ordered list numbers visible alongside right-aligned scores */
-        .exam-ol-item {
-            display: list-item;
-        }
-
-        .exam-ol-item-row {
+        .exam-item-row {
             display: flex;
             justify-content: space-between;
             align-items: baseline;
+            gap: 0.5rem;
             width: 100%;
+        }
+
+        .exam-item-main {
+            display: flex;
+            align-items: baseline;
+            gap: 0.35rem;
+            flex: 1;
+            min-width: 0;
         }
 
         /* Isolated Block Architecture in Preview */
@@ -705,7 +709,7 @@
 
         function collectFullState() {
             return {
-                version: 12,
+                version: 13,
                 currentLang,
                 pagesCount,
                 teachers: [...teachers],
@@ -1420,11 +1424,6 @@
             tbl.cells = nextCells;
         }
 
-        // Exact Score Aggregation Logic:
-        // - Sub items sum into sub.score (if any sub item has a score).
-        // - Main question score:
-        //   * If promotedSub exists: sum ONLY direct items of the main question (if any have scores), do NOT sum from subs.
-        //   * Otherwise: sum direct items of the main question (if any) + sum of sub scores (if any).
         function sumItemsScores(items) {
             if (!Array.isArray(items) || items.length === 0) return { sum: 0, hasAny: false };
             let hasAny = false;
@@ -1653,36 +1652,35 @@
 
         function renderListItemsPreview(items, qType, layout) {
             if (!items || items.length === 0) return '';
-            const dirSpacing = currentLang === 'en' ? 'pl-5' : 'pr-5';
+            const dirSpacing = currentLang === 'en' ? 'pl-4' : 'pr-4';
             const scoreMargin = currentLang === 'en' ? 'ml-2' : 'mr-2';
             const isEssay = qType === 'essay';
+            const fallbackDots = layout === 'horizontal' ? '....................' : '................................';
 
-            if (layout === 'horizontal') {
-                const listCls = `list-decimal ${dirSpacing} flex flex-wrap gap-x-6 gap-y-1 my-1`;
-                let html = `<ol class="${listCls}">`;
-                items.forEach(it => {
-                    const ch = qType === 'mcq' ? formatItemChoices(it.choices, qType) : '';
-                    const itemBody = formatExamText(it.text) || '....................';
-                    const itemScoreHtml = (isEssay && it.score && String(it.score).trim() !== '')
-                        ? `<span class="text-xs font-bold whitespace-nowrap ${scoreMargin}">(${formatScore(it.score)})</span>`
-                        : '';
-                    html += `<li class="exam-ol-item min-w-[130px]"><div class="exam-ol-item-row"><span class="flex-1">${itemBody}${ch}</span>${itemScoreHtml}</div></li>`;
-                });
-                html += '</ol>';
-                return html;
-            }
+            const wrapCls = layout === 'horizontal'
+                ? `${dirSpacing} flex flex-wrap gap-x-6 gap-y-1 my-1`
+                : `${dirSpacing} space-y-0.5 my-1`;
 
-            const listCls = `list-decimal ${dirSpacing} space-y-0.5 my-1`;
-            let html = `<ol class="${listCls}">`;
-            items.forEach(it => {
+            let html = `<div class="${wrapCls}">`;
+            items.forEach((it, idx) => {
                 const ch = qType === 'mcq' ? formatItemChoices(it.choices, qType) : '';
-                const itemBody = formatExamText(it.text) || '................................';
+                const itemBody = formatExamText(it.text) || fallbackDots;
                 const itemScoreHtml = (isEssay && it.score && String(it.score).trim() !== '')
                     ? `<span class="text-xs font-bold whitespace-nowrap ${scoreMargin}">(${formatScore(it.score)})</span>`
                     : '';
-                html += `<li class="exam-ol-item"><div class="exam-ol-item-row"><span class="flex-1">${itemBody}${ch}</span>${itemScoreHtml}</div></li>`;
+                const widthCls = layout === 'horizontal' ? 'min-w-[130px]' : 'w-full';
+
+                html += `
+                    <div class="${widthCls} exam-item-row">
+                        <div class="exam-item-main">
+                            <span class="font-bold shrink-0">${idx + 1}.</span>
+                            <span class="flex-1">${itemBody}${ch}</span>
+                        </div>
+                        ${itemScoreHtml}
+                    </div>
+                `;
             });
-            html += '</ol>';
+            html += '</div>';
             return html;
         }
 
