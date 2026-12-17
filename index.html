@@ -34,6 +34,13 @@
             font-size: 1.05em !important;
         }
 
+        /* Underlined words formatting inside exam sheet */
+        .a4-page u {
+            text-decoration: underline;
+            text-decoration-thickness: 1.5px;
+            text-underline-offset: 3px;
+        }
+
         /* Screen Preview Layout */
         .app-container {
             display: flex;
@@ -286,7 +293,7 @@
         </div>
 
         <!-- Controls Panel -->
-        <div class="w-full lg:w-[480px] bg-white border-l border-gray-200 overflow-y-auto p-4 space-y-6 order-1 lg:order-2 no-print">
+        <div class="w-full lg:w-[490px] bg-white border-l border-gray-200 overflow-y-auto p-4 space-y-6 order-1 lg:order-2 no-print">
             
             <!-- Tabs Header -->
             <div class="flex border-b text-sm font-bold">
@@ -411,14 +418,24 @@
             <!-- TAB 2: QUESTIONS BUILDER -->
             <div id="tab-questions" class="space-y-4 hidden">
 
-                <!-- Math / Physics / Chemistry Quick Formula Helper -->
+                <!-- Quick Formatting & Math Helper -->
                 <div class="bg-indigo-50 border border-indigo-200 rounded-lg p-2.5 space-y-2">
                     <div class="flex justify-between items-center">
-                        <span class="text-xs font-bold text-indigo-900"><i class="fa-solid fa-square-root-variable ml-1"></i> مساعد المعادلات (رياضيات / فيزياء / كيمياء)</span>
+                        <span class="text-xs font-bold text-indigo-900"><i class="fa-solid fa-underline ml-1"></i> تسطير الكلمات والفراغات والمعادلات</span>
                         <button type="button" onclick="toggleMathHelper()" class="text-[11px] text-indigo-700 underline font-semibold" id="btn-toggle-math">إخفاء / إظهار</button>
                     </div>
                     <div id="math-helper-body" class="space-y-2">
-                        <p class="text-[11px] text-slate-600">اكتب أي معادلة بين علامتي <code class="bg-white px-1 border rounded font-mono" dir="ltr">$ ... $</code> أو <code class="bg-white px-1 border rounded font-mono" dir="ltr">$$ ... $$</code> أو استخدم الأزرار لإدراجها في آخر خانة نصية ضغطت عليها:</p>
+                        <div class="flex flex-wrap items-center gap-1.5 bg-white p-2 rounded border border-indigo-100">
+                            <button type="button" onclick="underlineSelection()" class="text-xs bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold border border-amber-300 px-2.5 py-1 rounded flex items-center gap-1" title="ظلّل الكلمات في أي خانة ثم اضغط هنا لوضع خط تحتها">
+                                <i class="fa-solid fa-underline"></i> تحت الكلمة المحددة
+                            </button>
+                            <button type="button" onclick="insertBlankDots()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold border border-slate-300 px-2.5 py-1 rounded flex items-center gap-1" title="إدراج فراغ نقاط في موقع المؤشر">
+                                <i class="fa-solid fa-ellipsis"></i> فراغ (......)
+                            </button>
+                            <span class="text-[11px] text-slate-500">ظلّل كلمة بأي حقل ثم اضغط «تحت الكلمة المحددة».</span>
+                        </div>
+
+                        <p class="text-[11px] text-slate-600">معادلات <code class="bg-white px-1 border rounded font-mono" dir="ltr">$ ... $</code> أو <code class="bg-white px-1 border rounded font-mono" dir="ltr">$$ ... $$</code>:</p>
                         
                         <div class="flex flex-wrap gap-1" dir="ltr">
                             <button type="button" onclick="insertMathSnippet('$\\frac{a}{b}$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="كسر">a/b</button>
@@ -534,18 +551,60 @@
         let lastFocusedInput = null;
 
         document.addEventListener('focusin', function(e) {
-            if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'text' && e.target.id !== 'math-scratch-input') {
+            if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') && e.target.id !== 'math-scratch-input') {
                 lastFocusedInput = e.target;
             }
         });
 
-        let examData = {
-            page1: [
-                {
-                    id: 'q_1', type: 'question', num: 'س1', text: '',
-                    score: '20', scoreLocked: false, qType: 'essay', defineLayout: 'vertical', items: [], subs: []
+        function createEmptyTable(rows = 2, cols = 4) {
+            const cells = [];
+            for (let r = 0; r < rows; r++) {
+                const rowArr = [];
+                for (let c = 0; c < cols; c++) {
+                    rowArr.push('');
                 }
-            ],
+                cells.push(rowArr);
+            }
+            return { rows, cols, cells };
+        }
+
+        function createDefaultQuestion(num = '') {
+            return {
+                id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                type: 'question',
+                num,
+                text: '',
+                passageTitle: '',
+                passageText: '',
+                wordBank: '',
+                score: '20',
+                scoreLocked: false,
+                qType: 'essay',
+                defineLayout: 'vertical',
+                items: [],
+                table: null,
+                subs: []
+            };
+        }
+
+        function createDefaultSub(label = 'أ', isEn = false) {
+            return {
+                id: 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                label,
+                text: '',
+                passageTitle: '',
+                passageText: '',
+                wordBank: '',
+                score: '10',
+                qType: 'essay',
+                defineLayout: 'vertical',
+                items: [],
+                table: null
+            };
+        }
+
+        let examData = {
+            page1: [createDefaultQuestion('س1')],
             page2: []
         };
 
@@ -591,7 +650,7 @@
 
         function collectFullState() {
             return {
-                version: 1,
+                version: 2,
                 currentLang,
                 pagesCount,
                 teachers: [...teachers],
@@ -730,13 +789,14 @@
         }
 
         function hasListItemsType(qType) {
-            return qType === 'mcq' || qType === 'tf' || qType === 'define';
+            return qType === 'mcq' || qType === 'tf' || qType === 'define' || qType === 'essay';
         }
 
         function getAddItemLabel(qType) {
             if (qType === 'mcq') return 'اختيار';
             if (qType === 'tf') return 'صح/خطأ';
-            return 'تعريف';
+            if (qType === 'define') return 'تعريف';
+            return 'نقطة';
         }
 
         function escapeAttr(str) {
@@ -746,6 +806,29 @@
                 .replace(/"/g, '&quot;')
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;');
+        }
+
+        // Safely format rich text for exam preview: supports <u>...</u> and $...$ math while escaping other HTML
+        function formatExamText(rawStr) {
+            if (!rawStr) return '';
+            let s = String(rawStr);
+            const placeholders = [];
+
+            // Extract <u>...</u> tags safely
+            s = s.replace(/<u>([\s\S]*?)<\/u>/gi, function(_, inner) {
+                const token = `@@U_TOKEN_${placeholders.length}@@`;
+                placeholders.push(`<u>${escapeAttr(inner)}</u>`);
+                return token;
+            });
+
+            let escaped = escapeAttr(s);
+
+            // Restore <u>...</u> tokens
+            placeholders.forEach((uHtml, idx) => {
+                escaped = escaped.replace(`@@U_TOKEN_${idx}@@`, uHtml);
+            });
+
+            return escaped;
         }
 
         function renderMathInTarget(element) {
@@ -765,6 +848,42 @@
         function renderMath() {
             renderMathInTarget(document.getElementById('exam-sheet-p1'));
             renderMathInTarget(document.getElementById('exam-sheet-p2'));
+        }
+
+        // Underline selected text in active input/textarea
+        function underlineSelection() {
+            const el = lastFocusedInput && document.body.contains(lastFocusedInput) ? lastFocusedInput : null;
+            if (!el) {
+                alert("انقر أولاً داخل خانة السؤال أو الفقرة وظلّل الكلمة التي تريد وضع خط تحتها.");
+                return;
+            }
+            const start = el.selectionStart ?? el.value.length;
+            const end = el.selectionEnd ?? el.value.length;
+            if (start === end) {
+                alert("ظلّل الكلمة أو العبارة أولاً ثم اضغط «تحت الكلمة المحددة».");
+                return;
+            }
+            const val = el.value;
+            const selected = val.substring(start, end);
+            const wrapped = `<u>${selected}</u>`;
+            el.value = val.substring(0, start) + wrapped + val.substring(end);
+            el.focus();
+            el.selectionStart = start;
+            el.selectionEnd = start + wrapped.length;
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+
+        function insertBlankDots() {
+            const el = lastFocusedInput && document.body.contains(lastFocusedInput) ? lastFocusedInput : null;
+            if (!el) return;
+            const start = el.selectionStart ?? el.value.length;
+            const end = el.selectionEnd ?? el.value.length;
+            const val = el.value;
+            const dots = " .......... ";
+            el.value = val.substring(0, start) + dots + val.substring(end);
+            el.focus();
+            el.selectionStart = el.selectionEnd = start + dots.length;
+            el.dispatchEvent(new Event('input', { bubbles: true }));
         }
 
         // Math Helper Functions
@@ -965,18 +1084,7 @@
         function togglePagesCount() {
             pagesCount = parseInt(document.getElementById('cfg-pages-count').value);
             if (pagesCount === 2 && examData.page2.length === 0) {
-                examData.page2.push({
-                    id: 'q_' + Date.now(),
-                    type: 'question',
-                    num: '',
-                    text: '',
-                    score: '20',
-                    scoreLocked: false,
-                    qType: 'essay',
-                    defineLayout: 'vertical',
-                    items: [],
-                    subs: []
-                });
+                examData.page2.push(createDefaultQuestion(''));
             }
             applyPagesVisuals();
             updateQuestionNumbers();
@@ -1111,18 +1219,7 @@
 
         function addQuestion(page) {
             const targetList = page === 1 ? examData.page1 : examData.page2;
-            targetList.push({
-                id: 'q_' + Date.now(),
-                type: 'question',
-                num: '',
-                text: '',
-                score: '20',
-                scoreLocked: false,
-                qType: 'essay',
-                defineLayout: 'vertical',
-                items: [],
-                subs: []
-            });
+            targetList.push(createDefaultQuestion(''));
             updateQuestionNumbers();
             renderEditor();
             renderPreview();
@@ -1143,15 +1240,7 @@
 
             const nextLabel = isEn ? (labelsEn[currentSubs.length] || `Sub ${currentSubs.length + 1}`) : (labelsAr[currentSubs.length] || `فرع ${currentSubs.length + 1}`);
 
-            currentSubs.push({
-                id: 'sub_' + Date.now(),
-                label: nextLabel,
-                text: '',
-                score: '10',
-                qType: 'essay',
-                defineLayout: 'vertical',
-                items: []
-            });
+            currentSubs.push(createDefaultSub(nextLabel, isEn));
 
             if (!question.scoreLocked) {
                 calculateQuestionScore(page, qIndex, true);
@@ -1161,9 +1250,70 @@
             saveAutoState();
         }
 
+        function toggleMainPassage(page, qIndex) {
+            const targetList = page === 1 ? examData.page1 : examData.page2;
+            const q = targetList[qIndex];
+            if (q.passageText !== undefined && q.passageText !== null && (q.passageText !== '' || q.passageTitle !== '')) {
+                if (confirm("إخفاء صندوق النص/القطعة المرافق؟")) {
+                    q.passageText = '';
+                    q.passageTitle = '';
+                    q._showPassage = false;
+                }
+            } else {
+                q._showPassage = !q._showPassage;
+            }
+            renderEditor();
+            renderPreview();
+            saveAutoState();
+        }
+
+        function toggleSubPassage(page, qIndex, subIdx) {
+            const targetList = page === 1 ? examData.page1 : examData.page2;
+            const sub = targetList[qIndex].subs[subIdx];
+            sub._showPassage = !sub._showPassage;
+            renderEditor();
+            renderPreview();
+            saveAutoState();
+        }
+
+        function toggleMainTable(page, qIndex) {
+            const targetList = page === 1 ? examData.page1 : examData.page2;
+            const q = targetList[qIndex];
+            q.table = q.table ? null : createEmptyTable(2, 4);
+            renderEditor();
+            renderPreview();
+            saveAutoState();
+        }
+
+        function toggleSubTable(page, qIndex, subIdx) {
+            const targetList = page === 1 ? examData.page1 : examData.page2;
+            const sub = targetList[qIndex].subs[subIdx];
+            sub.table = sub.table ? null : createEmptyTable(2, 4);
+            renderEditor();
+            renderPreview();
+            saveAutoState();
+        }
+
+        function resizeTable(tbl, newRows, newCols) {
+            const rCount = Math.max(1, Math.min(12, parseInt(newRows) || 1));
+            const cCount = Math.max(1, Math.min(8, parseInt(newCols) || 1));
+            const oldCells = Array.isArray(tbl.cells) ? tbl.cells : [];
+            const nextCells = [];
+            for (let r = 0; r < rCount; r++) {
+                const rowArr = [];
+                for (let c = 0; c < cCount; c++) {
+                    rowArr.push((oldCells[r] && oldCells[r][c]) ? oldCells[r][c] : '');
+                }
+                nextCells.push(rowArr);
+            }
+            tbl.rows = rCount;
+            tbl.cols = cCount;
+            tbl.cells = nextCells;
+        }
+
         function addQuestionItem(page, qIndex) {
             const targetList = page === 1 ? examData.page1 : examData.page2;
-            targetList[qIndex].items.push({ text: '' });
+            targetList[qIndex].items.push({ text: '', choices: '' });
             renderEditor();
             renderPreview();
             saveAutoState();
@@ -1171,7 +1321,7 @@
 
         function addSubItem(page, qIndex, subIndex) {
             const targetList = page === 1 ? examData.page1 : examData.page2;
-            targetList[qIndex].subs[subIndex].items.push({ text: '' });
+            targetList[qIndex].subs[subIndex].items.push({ text: '', choices: '' });
             renderEditor();
             renderPreview();
             saveAutoState();
@@ -1264,23 +1414,104 @@
             saveAutoState();
         }
 
+        function renderPassagePreview(title, text) {
+            const hasTitle = title && title.trim() !== '';
+            const hasText = text && text.trim() !== '';
+            if (!hasTitle && !hasText) return '';
+            return `
+                <div class="my-1.5 p-2 border border-black/70 rounded-sm bg-slate-50/40 text-[0.95em] leading-snug">
+                    ${hasTitle ? `<div class="font-bold underline mb-0.5 text-center">${formatExamText(title)}</div>` : ''}
+                    ${hasText ? `<div class="whitespace-pre-line">${formatExamText(text)}</div>` : ''}
+                </div>
+            `;
+        }
+
+        function renderWordBankPreview(bankStr) {
+            if (!bankStr || bankStr.trim() === '') return '';
+            const words = bankStr.split(/[،,/|]+/).map(w => w.trim()).filter(Boolean);
+            const content = words.length > 0 ? words.map(w => formatExamText(w)).join(' &nbsp; , &nbsp; ') : formatExamText(bankStr);
+            return `
+                <div class="my-1.5 px-3 py-1 border border-black text-center font-semibold text-[0.95em]">
+                    ( ${content} )
+                </div>
+            `;
+        }
+
+        function renderTablePreview(table) {
+            if (!table || !Array.isArray(table.cells) || table.cells.length === 0) return '';
+            let html = `<table class="w-full border-collapse border border-black my-1.5 text-[0.92em]"><tbody>`;
+            table.cells.forEach(row => {
+                html += `<tr>`;
+                row.forEach(cell => {
+                    html += `<td class="border border-black px-2 py-1 text-center">${formatExamText(cell) || '&nbsp;'}</td>`;
+                });
+                html += `</tr>`;
+            });
+            html += `</tbody></table>`;
+            return html;
+        }
+
+        function formatItemChoices(choicesStr, qType) {
+            if (!choicesStr || choicesStr.trim() === '') return '';
+            const raw = choicesStr.trim();
+            if (raw.startsWith('(') && raw.endsWith(')')) {
+                return ` <span class="font-semibold">${formatExamText(raw)}</span>`;
+            }
+            const parts = raw.split(/[،,/|]+/).map(p => p.trim()).filter(Boolean);
+            if (qType === 'mcq' && parts.length >= 2) {
+                const joined = parts.map(p => formatExamText(p)).join(' / ');
+                return ` <span class="font-semibold">( ${joined} )</span>`;
+            }
+            return ` <span class="font-semibold">( ${formatExamText(raw)} )</span>`;
+        }
+
         function renderListItemsPreview(items, qType, layout) {
             if (!items || items.length === 0) return '';
             const dirSpacing = currentLang === 'en' ? 'pl-5' : 'pr-5';
             if (qType === 'define' && layout === 'horizontal') {
                 let html = `<ol class="list-decimal ${dirSpacing} flex flex-wrap gap-x-6 gap-y-1 my-1">`;
                 items.forEach(it => {
-                    html += `<li class="min-w-[140px]">${it.text || '....................'}</li>`;
+                    const ch = formatItemChoices(it.choices, qType);
+                    html += `<li class="min-w-[140px]">${formatExamText(it.text) || '....................'}${ch}</li>`;
                 });
                 html += '</ol>';
                 return html;
             }
             let html = `<ol class="list-decimal ${dirSpacing} space-y-0.5 my-1">`;
             items.forEach(it => {
-                html += `<li>${it.text || '................................'}</li>`;
+                const ch = formatItemChoices(it.choices, qType);
+                html += `<li>${formatExamText(it.text) || '................................'}${ch}</li>`;
             });
             html += '</ol>';
             return html;
+        }
+
+        function renderTableEditorBlock(table, onchangeExpr) {
+            if (!table) return '';
+            let gridHtml = `<div class="overflow-x-auto"><table class="w-full border-collapse border border-slate-300 bg-white text-xs"><tbody>`;
+            table.cells.forEach((row, rIdx) => {
+                gridHtml += `<tr>`;
+                row.forEach((cell, cIdx) => {
+                    gridHtml += `<td class="border border-slate-300 p-0.5"><input type="text" value="${escapeAttr(cell)}" oninput="${onchangeExpr}.cells[${rIdx}][${cIdx}] = this.value; renderPreview(); saveAutoState();" class="w-full p-1 text-xs text-center focus:outline-none focus:bg-amber-50" placeholder="خلية"></td>`;
+                });
+                gridHtml += `</tr>`;
+            });
+            gridHtml += `</tbody></table></div>`;
+
+            return `
+                <div class="mt-2 p-2 bg-slate-100/80 rounded border border-slate-300 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold text-slate-700"><i class="fa-solid fa-table ml-1"></i> جدول (أو قائمتان A / B):</span>
+                        <div class="flex items-center gap-1.5 text-[11px]">
+                            <span>صفوف:</span>
+                            <input type="number" min="1" max="12" value="${table.rows}" onchange="resizeTable(${onchangeExpr}, this.value, ${onchangeExpr}.cols); renderEditor(); renderPreview(); saveAutoState();" class="w-11 p-0.5 border rounded text-center bg-white">
+                            <span>أعمدة:</span>
+                            <input type="number" min="1" max="8" value="${table.cols}" onchange="resizeTable(${onchangeExpr}, ${onchangeExpr}.rows, this.value); renderEditor(); renderPreview(); saveAutoState();" class="w-11 p-0.5 border rounded text-center bg-white">
+                        </div>
+                    </div>
+                    ${gridHtml}
+                </div>
+            `;
         }
 
         // Render Editors
@@ -1321,7 +1552,16 @@
                 } else if (item.type === 'question') {
                     const qDiv = document.createElement('div');
                     qDiv.className = "bg-slate-50 p-3 rounded-lg border border-slate-300 space-y-3";
-                    
+
+                    const showMainPassage = Boolean(item._showPassage || (item.passageText && item.passageText.trim() !== '') || (item.passageTitle && item.passageTitle.trim() !== ''));
+                    const mainPassageHtml = showMainPassage ? `
+                        <div class="p-2 bg-amber-50/70 border border-amber-200 rounded space-y-1.5">
+                            <div class="text-[11px] font-bold text-amber-900">قطعة / قصة / بيت شعري مرافق للسؤال:</div>
+                            <input type="text" value="${escapeAttr(item.passageTitle || '')}" oninput="examData.page${page}[${index}].passageTitle = this.value; renderPreview(); saveAutoState();" class="w-full text-xs p-1 border rounded bg-white font-semibold" placeholder="عنوان القطعة أو النص (اختياري)">
+                            <textarea rows="3" oninput="examData.page${page}[${index}].passageText = this.value; renderPreview(); saveAutoState();" class="w-full text-xs p-1.5 border rounded bg-white" placeholder="اكتب القصة القصيرة أو قطعة الفهم أو أبيات الشعر هنا...">${escapeAttr(item.passageText || '')}</textarea>
+                        </div>
+                    ` : '';
+
                     let mainQuestionItemsHtml = '';
                     if (hasListItemsType(item.qType) && item.subs.length === 0) {
                         const layoutSelectHtml = item.qType === 'define' ? `
@@ -1334,26 +1574,40 @@
                             </div>
                         ` : '';
 
-                        mainQuestionItemsHtml = `<div class="mt-2 space-y-1 pr-4 border-r-2 border-slate-300">`;
+                        mainQuestionItemsHtml = `
+                            <div class="mt-2 space-y-1.5 pr-3 border-r-2 border-slate-300">
+                                <input type="text" value="${escapeAttr(item.wordBank || '')}" oninput="examData.page${page}[${index}].wordBank = this.value; renderPreview(); saveAutoState();" class="w-full text-xs p-1 border rounded bg-amber-50/40" placeholder="بنك كلمات / إسقاطات (اختياري، افصل بـ ، أو / مثل: معلم ، فلاح ، نجار)">
+                        `;
                         item.items.forEach((qItem, itemIdx) => {
                             mainQuestionItemsHtml += `
-                                <div class="flex items-center gap-1">
+                                <div class="flex flex-wrap items-center gap-1 bg-slate-50 p-1 rounded border border-slate-200">
                                     <span class="text-xs font-bold text-gray-500">${itemIdx + 1}.</span>
-                                    <input type="text" value="${escapeAttr(qItem.text)}" oninput="examData.page${page}[${index}].items[${itemIdx}].text = this.value; renderPreview(); saveAutoState();" class="flex-1 text-xs p-1 border rounded" placeholder="${item.qType === 'define' ? 'المصطلح أو التعريف هنا...' : 'نص الفقرة أو المعادلة ($...$)'}">
-                                    <button onclick="deleteQuestionItem(${page}, ${index}, ${itemIdx})" class="text-red-400 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                                    <input type="text" value="${escapeAttr(qItem.text)}" oninput="examData.page${page}[${index}].items[${itemIdx}].text = this.value; renderPreview(); saveAutoState();" class="flex-1 min-w-[130px] text-xs p-1 border rounded bg-white" placeholder="${item.qType === 'define' ? 'المصطلح أو التعريف هنا...' : 'نص الفقرة (يمكن تسطير كلمات منها أو إضافة فراغ)'}">
+                                    <input type="text" value="${escapeAttr(qItem.choices || '')}" oninput="examData.page${page}[${index}].items[${itemIdx}].choices = this.value; renderPreview(); saveAutoState();" class="w-28 text-xs p-1 border rounded bg-white" placeholder="خيارات (أ / ب)">
+                                    <button onclick="deleteQuestionItem(${page}, ${index}, ${itemIdx})" class="text-red-400 hover:text-red-600 text-xs px-1"><i class="fa-solid fa-xmark"></i></button>
                                 </div>
                             `;
                         });
                         mainQuestionItemsHtml += `
                             <div class="flex items-center justify-between gap-2 mt-1">
-                                <button onclick="addQuestionItem(${page}, ${index})" class="text-xs text-blue-600 hover:underline">+ إضافة فقرة (${getAddItemLabel(item.qType)})</button>
+                                <button onclick="addQuestionItem(${page}, ${index})" class="text-xs text-blue-600 hover:underline font-semibold">+ إضافة فقرة (${getAddItemLabel(item.qType)})</button>
                                 ${layoutSelectHtml}
                             </div>
                         </div>`;
                     }
 
+                    const mainTableHtml = item.subs.length === 0 ? renderTableEditorBlock(item.table, `examData.page${page}[${index}].table`) : '';
+
                     let subsHtml = '';
                     item.subs.forEach((sub, subIdx) => {
+                        const showSubPassage = Boolean(sub._showPassage || (sub.passageText && sub.passageText.trim() !== '') || (sub.passageTitle && sub.passageTitle.trim() !== ''));
+                        const subPassageHtml = showSubPassage ? `
+                            <div class="p-2 bg-amber-50/70 border border-amber-200 rounded space-y-1">
+                                <input type="text" value="${escapeAttr(sub.passageTitle || '')}" oninput="examData.page${page}[${index}].subs[${subIdx}].passageTitle = this.value; renderPreview(); saveAutoState();" class="w-full text-xs p-1 border rounded bg-white font-semibold" placeholder="عنوان النص/القطعة للفرع (اختياري)">
+                                <textarea rows="2" oninput="examData.page${page}[${index}].subs[${subIdx}].passageText = this.value; renderPreview(); saveAutoState();" class="w-full text-xs p-1 border rounded bg-white" placeholder="قطعة أو بيت شعري للفرع...">${escapeAttr(sub.passageText || '')}</textarea>
+                            </div>
+                        ` : '';
+
                         let itemsListHtml = '';
                         if (hasListItemsType(sub.qType)) {
                             const subLayoutSelectHtml = sub.qType === 'define' ? `
@@ -1366,42 +1620,52 @@
                                 </div>
                             ` : '';
 
-                            itemsListHtml = `<div class="mt-2 space-y-1 pr-4 border-r-2 border-slate-300">`;
+                            itemsListHtml = `
+                                <div class="mt-2 space-y-1.5 pr-3 border-r-2 border-slate-300">
+                                    <input type="text" value="${escapeAttr(sub.wordBank || '')}" oninput="examData.page${page}[${index}].subs[${subIdx}].wordBank = this.value; renderPreview(); saveAutoState();" class="w-full text-xs p-1 border rounded bg-amber-50/40" placeholder="بنك كلمات / إسقاطات للفرع (مثل: horror, comedy, queue)">
+                            `;
                             sub.items.forEach((subItem, itemIdx) => {
                                 itemsListHtml += `
-                                    <div class="flex items-center gap-1">
+                                    <div class="flex flex-wrap items-center gap-1 bg-slate-50 p-1 rounded border border-slate-200">
                                         <span class="text-xs font-bold text-gray-500">${itemIdx + 1}.</span>
-                                        <input type="text" value="${escapeAttr(subItem.text)}" oninput="examData.page${page}[${index}].subs[${subIdx}].items[${itemIdx}].text = this.value; renderPreview(); saveAutoState();" class="flex-1 text-xs p-1 border rounded" placeholder="${sub.qType === 'define' ? 'المصطلح أو التعريف الفرعي...' : 'نص الفقرة الفرعية أو المعادلة ($...$)'}">
-                                        <button onclick="deleteSubItem(${page}, ${index}, ${subIdx}, ${itemIdx})" class="text-red-400 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                                        <input type="text" value="${escapeAttr(subItem.text)}" oninput="examData.page${page}[${index}].subs[${subIdx}].items[${itemIdx}].text = this.value; renderPreview(); saveAutoState();" class="flex-1 min-w-[120px] text-xs p-1 border rounded bg-white" placeholder="${sub.qType === 'define' ? 'المصطلح أو التعريف الفرعي...' : 'نص الفقرة الفرعية'}">
+                                        <input type="text" value="${escapeAttr(subItem.choices || '')}" oninput="examData.page${page}[${index}].subs[${subIdx}].items[${itemIdx}].choices = this.value; renderPreview(); saveAutoState();" class="w-24 text-xs p-1 border rounded bg-white" placeholder="خيارات">
+                                        <button onclick="deleteSubItem(${page}, ${index}, ${subIdx}, ${itemIdx})" class="text-red-400 hover:text-red-600 text-xs px-1"><i class="fa-solid fa-xmark"></i></button>
                                     </div>
                                 `;
                             });
                             itemsListHtml += `
                                 <div class="flex items-center justify-between gap-2 mt-1">
-                                    <button onclick="addSubItem(${page}, ${index}, ${subIdx})" class="text-xs text-blue-600 hover:underline">+ إضافة فقرة (${getAddItemLabel(sub.qType)})</button>
+                                    <button onclick="addSubItem(${page}, ${index}, ${subIdx})" class="text-xs text-blue-600 hover:underline font-semibold">+ إضافة فقرة (${getAddItemLabel(sub.qType)})</button>
                                     ${subLayoutSelectHtml}
                                 </div>
                             </div>`;
                         }
 
+                        const subTableHtml = renderTableEditorBlock(sub.table, `examData.page${page}[${index}].subs[${subIdx}].table`);
+
                         subsHtml += `
                             <div class="bg-white p-2 rounded border border-gray-200 space-y-2">
                                 <div class="flex items-center gap-2">
                                     <input type="text" value="${escapeAttr(sub.label)}" oninput="examData.page${page}[${index}].subs[${subIdx}].label = this.value; renderPreview(); saveAutoState();" class="w-12 text-xs p-1 border rounded text-center font-bold" placeholder="أ / A">
-                                    <input type="text" value="${escapeAttr(sub.text)}" oninput="examData.page${page}[${index}].subs[${subIdx}].text = this.value; renderPreview(); saveAutoState();" class="flex-1 text-xs p-1 border rounded" placeholder="نص الفرع أو المعادلة ($...$)">
+                                    <input type="text" value="${escapeAttr(sub.text)}" oninput="examData.page${page}[${index}].subs[${subIdx}].text = this.value; renderPreview(); saveAutoState();" class="flex-1 text-xs p-1 border rounded" placeholder="نص الفرع (استخدم $...$ أو ظلّل كلمة للتسطير)">
                                     <input type="text" value="${escapeAttr(sub.score)}" oninput="examData.page${page}[${index}].subs[${subIdx}].score = this.value; calculateQuestionScore(${page}, ${index}, true);" class="w-14 text-xs p-1 border rounded text-center" placeholder="درجة">
                                     <button onclick="deleteSubQuestion(${page}, ${index}, ${subIdx})" class="text-red-500 text-xs"><i class="fa-solid fa-trash"></i></button>
                                 </div>
-                                <div class="flex items-center gap-2">
+                                <div class="flex flex-wrap items-center gap-2">
                                     <label class="text-[11px] text-gray-500">نوع الفرع:</label>
                                     <select onchange="handleSubTypesChange(${page}, ${index}, ${subIdx}, this.value)" class="text-xs p-1 border rounded bg-gray-50">
-                                        <option value="essay" ${sub.qType === 'essay' ? 'selected' : ''}>مقالي / Long Text</option>
+                                        <option value="essay" ${sub.qType === 'essay' ? 'selected' : ''}>مقالي / نقاط / Long Text</option>
                                         <option value="mcq" ${sub.qType === 'mcq' ? 'selected' : ''}>اختيارات / MCQ</option>
                                         <option value="tf" ${sub.qType === 'tf' ? 'selected' : ''}>صح وخطأ / True False</option>
                                         <option value="define" ${sub.qType === 'define' ? 'selected' : ''}>تعريف / Define</option>
                                     </select>
+                                    <button type="button" onclick="toggleSubPassage(${page}, ${index}, ${subIdx})" class="text-[11px] bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 px-2 py-0.5 rounded font-semibold">+ قطعة/شعر</button>
+                                    <button type="button" onclick="toggleSubTable(${page}, ${index}, ${subIdx})" class="text-[11px] bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 px-2 py-0.5 rounded font-semibold">${sub.table ? 'إزالة الجدول' : '+ جدول'}</button>
                                 </div>
+                                ${subPassageHtml}
                                 ${itemsListHtml}
+                                ${subTableHtml}
                             </div>
                         `;
                     });
@@ -1421,18 +1685,23 @@
                         </div>
 
                         <div class="space-y-2 bg-white p-2 rounded border border-gray-200">
-                            <input type="text" value="${escapeAttr(item.text)}" oninput="examData.page${page}[${index}].text = this.value; renderPreview(); saveAutoState();" class="w-full text-xs p-1.5 border rounded font-semibold" placeholder="نص السؤال الرئيسي (استخدم $...$ للمعادلات)">
-                            ${item.subs.length === 0 ? `
-                            <div class="flex items-center gap-2">
-                                <label class="text-[11px] text-gray-500">نوع السؤال المباشر:</label>
-                                <select onchange="handleMainTypeChange(${page},${index}, this.value)" class="text-xs p-1 border rounded bg-gray-50">
-                                    <option value="essay" ${item.qType === 'essay' ? 'selected' : ''}>مقالي / Long Text</option>
-                                    <option value="mcq" ${item.qType === 'mcq' ? 'selected' : ''}>اختيارات / MCQ</option>
-                                    <option value="tf" ${item.qType === 'tf' ? 'selected' : ''}>صح وخطأ / True False</option>
-                                    <option value="define" ${item.qType === 'define' ? 'selected' : ''}>تعريف / Define</option>
-                                </select>
+                            <input type="text" value="${escapeAttr(item.text)}" oninput="examData.page${page}[${index}].text = this.value; renderPreview(); saveAutoState();" class="w-full text-xs p-1.5 border rounded font-semibold" placeholder="نص السؤال الرئيسي (ظلّل كلمة واضغط «تحت الكلمة المحددة»)">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" onclick="toggleMainPassage(${page}, ${index})" class="text-[11px] bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 px-2 py-0.5 rounded font-semibold">+ قطعة / قصة / بيت شعر</button>
+                                ${item.subs.length === 0 ? `
+                                    <label class="text-[11px] text-gray-500">النوع:</label>
+                                    <select onchange="handleMainTypeChange(${page},${index}, this.value)" class="text-xs p-1 border rounded bg-gray-50">
+                                        <option value="essay" ${item.qType === 'essay' ? 'selected' : ''}>مقالي / نقاط / Long Text</option>
+                                        <option value="mcq" ${item.qType === 'mcq' ? 'selected' : ''}>اختيارات / MCQ</option>
+                                        <option value="tf" ${item.qType === 'tf' ? 'selected' : ''}>صح وخطأ / True False</option>
+                                        <option value="define" ${item.qType === 'define' ? 'selected' : ''}>تعريف / Define</option>
+                                    </select>
+                                    <button type="button" onclick="toggleMainTable(${page}, ${index})" class="text-[11px] bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 px-2 py-0.5 rounded font-semibold">${item.table ? 'إزالة الجدول' : '+ جدول'}</button>
+                                ` : ''}
                             </div>
-                            ${mainQuestionItemsHtml}` : ''}
+                            ${mainPassageHtml}
+                            ${item.subs.length === 0 ? mainQuestionItemsHtml : ''}
+                            ${mainTableHtml}
                         </div>
 
                         <div class="space-y-2">
@@ -1469,7 +1738,7 @@
                     const secBlock = document.createElement('div');
                     secBlock.className = "text-center my-1.5";
                     secBlock.innerHTML = `
-                        <span class="font-bold px-4 py-0.5 inline-block ${secLineClass}">[ ${item.title || (currentLang === 'en' ? 'Section Title' : 'عنوان القسم')} ]</span>
+                        <span class="font-bold px-4 py-0.5 inline-block ${secLineClass}">[ ${formatExamText(item.title) || (currentLang === 'en' ? 'Section Title' : 'عنوان القسم')} ]</span>
                     `;
                     container.appendChild(secBlock);
                 } else if (item.type === 'question') {
@@ -1479,17 +1748,23 @@
                     let scoreFormatted = item.score !== '' && item.score !== undefined ? formatScore(item.score) : '';
                     let scoreStr = scoreFormatted ? `(${scoreFormatted})` : '';
 
+                    const mainPassageRender = renderPassagePreview(item.passageTitle, item.passageText);
                     let contentHtml = '';
 
                     if (item.subs.length === 0) {
+                        const wordBankRender = renderWordBankPreview(item.wordBank);
                         const mainItemsRender = renderListItemsPreview(item.items, item.qType, item.defineLayout || 'vertical');
+                        const mainTableRender = renderTablePreview(item.table);
 
                         contentHtml = `
                             <div class="flex justify-between items-start">
-                                <div class="flex-1"><span class="font-bold">${item.num}:</span> ${item.text || (currentLang === 'en' ? 'Question text...' : 'نص السؤال المباشر...')}</div>
+                                <div class="flex-1"><span class="font-bold">${item.num}:</span> ${formatExamText(item.text) || (currentLang === 'en' ? 'Question text...' : 'نص السؤال المباشر...')}</div>
                                 <span class="font-bold text-xs whitespace-nowrap ${currentLang === 'en' ? 'ml-2' : 'mr-2'}">${scoreStr}</span>
                             </div>
+                            ${mainPassageRender}
+                            ${wordBankRender}
                             ${mainItemsRender}
+                            ${mainTableRender}
                         `;
                     } else {
                         let subsHtml = '';
@@ -1497,26 +1772,33 @@
                             let subScoreFormatted = sub.score !== '' && sub.score !== undefined ? formatScore(sub.score) : '';
                             let subScore = subScoreFormatted ? `(${subScoreFormatted})` : '';
 
+                            const subPassageRender = renderPassagePreview(sub.passageTitle, sub.passageText);
+                            const subWordBankRender = renderWordBankPreview(sub.wordBank);
                             const itemsRender = renderListItemsPreview(sub.items, sub.qType, sub.defineLayout || 'vertical');
+                            const subTableRender = renderTablePreview(sub.table);
 
                             subsHtml += `
                                 <div class="mt-1">
                                     <div class="flex justify-between items-start">
                                         <div class="flex-1">
-                                            <span class="font-bold">${sub.label})</span> ${sub.text || (currentLang === 'en' ? 'Sub-question text...' : 'نص الفرع...')}
+                                            <span class="font-bold">${sub.label})</span> ${formatExamText(sub.text) || (currentLang === 'en' ? 'Sub-question text...' : 'نص الفرع...')}
                                         </div>
                                         <span class="text-xs font-bold ${currentLang === 'en' ? 'ml-2' : 'mr-2'} whitespace-nowrap">${subScore}</span>
                                     </div>
+                                    ${subPassageRender}
+                                    ${subWordBankRender}
                                     ${itemsRender}
+                                    ${subTableRender}
                                 </div>
                             `;
                         });
 
                         contentHtml = `
                             <div class="flex justify-between items-start">
-                                <div class="flex-1"><span class="font-bold">${item.num}:</span> ${item.text || (currentLang === 'en' ? 'Answer the following:' : 'أجب عن الأسئلة التالية:')}</div>
+                                <div class="flex-1"><span class="font-bold">${item.num}:</span> ${formatExamText(item.text) || (currentLang === 'en' ? 'Answer the following:' : 'أجب عن الأسئلة التالية:')}</div>
                                 <span class="font-bold text-xs whitespace-nowrap ${currentLang === 'en' ? 'ml-2' : 'mr-2'}">${scoreStr}</span>
                             </div>
+                            ${mainPassageRender}
                             <div class="space-y-1 mt-0.5">
                                 ${subsHtml}
                             </div>
