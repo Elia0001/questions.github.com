@@ -573,6 +573,7 @@
                 num,
                 text: '',
                 passageText: '',
+                dropWords: '',
                 score: '20',
                 scoreLocked: false,
                 qType: 'essay',
@@ -589,7 +590,9 @@
                 label,
                 text: '',
                 passageText: '',
+                dropWords: '',
                 score: '10',
+                scoreLocked: false,
                 qType: 'essay',
                 itemLayout: 'vertical',
                 items: [],
@@ -644,7 +647,7 @@
 
         function collectFullState() {
             return {
-                version: 3,
+                version: 4,
                 currentLang,
                 pagesCount,
                 teachers: [...teachers],
@@ -1252,6 +1255,26 @@
             saveAutoState();
         }
 
+        function toggleMainDropWords(page, qIndex) {
+            const targetList = page === 1 ? examData.page1 : examData.page2;
+            const q = targetList[qIndex];
+            q._showDropWords = !q._showDropWords;
+            if (!q._showDropWords) q.dropWords = '';
+            renderEditor();
+            renderPreview();
+            saveAutoState();
+        }
+
+        function toggleSubDropWords(page, qIndex, subIdx) {
+            const targetList = page === 1 ? examData.page1 : examData.page2;
+            const sub = targetList[qIndex].subs[subIdx];
+            sub._showDropWords = !sub._showDropWords;
+            if (!sub._showDropWords) sub.dropWords = '';
+            renderEditor();
+            renderPreview();
+            saveAutoState();
+        }
+
         function toggleMainTable(page, qIndex) {
             const targetList = page === 1 ? examData.page1 : examData.page2;
             const q = targetList[qIndex];
@@ -1285,6 +1308,54 @@
             tbl.rows = rCount;
             tbl.cols = cCount;
             tbl.cells = nextCells;
+        }
+
+        // Score rollup: Items -> Sub -> Main Question
+        function sumItemsScores(items) {
+            if (!Array.isArray(items) || items.length === 0) return null;
+            let hasAny = false;
+            let sum = 0;
+            items.forEach(it => {
+                if (it.score !== undefined && String(it.score).trim() !== '') {
+                    const n = parseFloat(it.score);
+                    if (!isNaN(n)) {
+                        sum += n;
+                        hasAny = true;
+                    }
+                }
+            });
+            return hasAny ? sum : null;
+        }
+
+        function syncScoresFromItems(page, qIndex, subIdx = null) {
+            const targetList = page === 1 ? examData.page1 : examData.page2;
+            const question = targetList[qIndex];
+            if (!question) return;
+
+            if (subIdx !== null) {
+                const sub = question.subs[subIdx];
+                const itemsSum = sumItemsScores(sub.items);
+                if (itemsSum !== null) {
+                    sub.score = String(itemsSum);
+                    sub.scoreLocked = false;
+                }
+                if (!question.scoreLocked) {
+                    let subsTotal = 0;
+                    question.subs.forEach(s => {
+                        subsTotal += parseFloat(s.score) || 0;
+                    });
+                    question.score = String(subsTotal);
+                }
+            } else {
+                const itemsSum = sumItemsScores(question.items);
+                if (itemsSum !== null && !question.scoreLocked) {
+                    question.score = String(itemsSum);
+                }
+            }
+
+            renderEditor();
+            renderPreview();
+            saveAutoState();
         }
 
         function addQuestionItem(page, qIndex) {
@@ -1324,17 +1395,13 @@
         function deleteQuestionItem(page, qIndex, itemIndex) {
             const targetList = page === 1 ? examData.page1 : examData.page2;
             targetList[qIndex].items.splice(itemIndex, 1);
-            renderEditor();
-            renderPreview();
-            saveAutoState();
+            syncScoresFromItems(page, qIndex, null);
         }
 
         function deleteSubItem(page, qIndex, subIndex, itemIndex) {
             const targetList = page === 1 ? examData.page1 : examData.page2;
             targetList[qIndex].subs[subIndex].items.splice(itemIndex, 1);
-            renderEditor();
-            renderPreview();
-            saveAutoState();
+            syncScoresFromItems(page, qIndex, subIndex);
         }
 
         function handleMainTypeChange(page, qIndex, newType) {
@@ -1372,6 +1439,14 @@
             saveAutoState();
         }
 
+        function onSubScoreInput(page, qIndex, subIdx, val) {
+            const targetList = page === 1 ? examData.page1 : examData.page2;
+            const sub = targetList[qIndex].subs[subIdx];
+            sub.score = val;
+            sub.scoreLocked = val.trim() !== '';
+            calculateQuestionScore(page, qIndex, false);
+        }
+
         function calculateQuestionScore(page, qIndex, forceSum = false) {
             const targetList = page === 1 ? examData.page1 : examData.page2;
             const question = targetList[qIndex];
@@ -1381,7 +1456,7 @@
                     question.subs.forEach(s => {
                         total += parseFloat(s.score) || 0;
                     });
-                    question.score = total;
+                    question.score = String(total);
                     question.scoreLocked = false;
                 }
             }
@@ -1390,12 +1465,24 @@
             saveAutoState();
         }
 
-        // Plain passage without title and without box border
         function renderPassagePreview(text) {
             if (!text || text.trim() === '') return '';
             return `
                 <div class="my-1 whitespace-pre-line leading-snug">
                     ${formatExamText(text)}
+                </div>
+            `;
+        }
+
+        function renderDropWordsPreview(dropWordsStr) {
+            if (!dropWordsStr || dropWordsStr.trim() === '') return '';
+            const parts = dropWordsStr.split(/[،,/|]+/).map(w => w.trim()).filter(Boolean);
+            const joined = parts.length > 0
+                ? parts.map(w => formatExamText(w)).join(' ، ')
+                : formatExamText(dropWordsStr);
+            return `
+                <div class="my-1 text-center font-semibold leading-snug">
+                    ( ${joined} )
                 </div>
             `;
         }
@@ -1427,7 +1514,7 @@
             return ` <span class="font-semibold">( ${formatExamText(raw)} )</span>`;
         }
 
-        function renderListItemsPreview(items, qType, layout, showItemScore = false) {
+        function renderListItemsPreview(items, qType, layout) {
             if (!items || items.length === 0) return '';
             const dirSpacing = currentLang === 'en' ? 'pl-5' : 'pr-5';
             const listCls = layout === 'horizontal'
@@ -1437,7 +1524,7 @@
             let html = `<ol class="${listCls}">`;
             items.forEach(it => {
                 const ch = qType === 'mcq' ? formatItemChoices(it.choices, qType) : '';
-                const itemScoreText = showItemScore && it.score && String(it.score).trim() !== ''
+                const itemScoreText = it.score && String(it.score).trim() !== ''
                     ? ` <span class="text-xs font-bold">(${formatScore(it.score)})</span>`
                     : '';
                 const itemBody = formatExamText(it.text) || (layout === 'horizontal' ? '....................' : '................................');
@@ -1480,7 +1567,6 @@
                 items,
                 qType,
                 layout,
-                showItemScore,
                 page,
                 qIndex,
                 subIdx = null,
@@ -1516,9 +1602,7 @@
                     ? `<button type="button" onclick="${blankFn}" class="text-[11px] bg-slate-200 hover:bg-slate-300 text-slate-800 px-1.5 py-0.5 rounded font-bold" title="إضافة فراغ">فراغ</button>`
                     : '';
 
-                const itemScoreInput = showItemScore
-                    ? `<input type="text" value="${escapeAttr(it.score || '')}" oninput="${itemPath.list}[${itemIdx}].score = this.value; renderPreview(); saveAutoState();" class="w-14 text-xs p-1 border rounded text-center bg-amber-50/60" placeholder="درجة">`
-                    : '';
+                const itemScoreInput = `<input type="text" value="${escapeAttr(it.score || '')}" oninput="${itemPath.list}[${itemIdx}].score = this.value; syncScoresFromItems(${page}, ${qIndex}, ${subIdx});" class="w-14 text-xs p-1 border rounded text-center bg-amber-50/60" placeholder="درجة">`;
 
                 html += `
                     <div class="flex flex-wrap items-center gap-1 bg-slate-50 p-1 rounded border border-slate-200">
@@ -1582,6 +1666,7 @@
 
                     const isDirectEssay = item.subs.length === 0 && item.qType === 'essay';
                     const showMainPassage = isDirectEssay && Boolean(item._showPassage || (item.passageText && item.passageText.trim() !== ''));
+                    const showMainDropWords = isDirectEssay && Boolean(item._showDropWords || (item.dropWords && item.dropWords.trim() !== ''));
 
                     const mainPassageHtml = showMainPassage ? `
                         <div class="mt-2">
@@ -1589,12 +1674,21 @@
                         </div>
                     ` : '';
 
+                    const mainDropWordsHtml = showMainDropWords ? `
+                        <div class="mt-2">
+                            <input type="text" value="${escapeAttr(item.dropWords || '')}" oninput="examData.page${page}[${index}].dropWords = this.value; renderPreview(); saveAutoState();" class="w-full text-xs p-1.5 border rounded bg-white" placeholder="كلمات الإسقاطات (مثال: أخضر ، أحمر ، اصفر)">
+                        </div>
+                    ` : '';
+
+                    const mainTableHtml = isDirectEssay
+                        ? renderTableEditorBlock(item.table, `examData.page${page}[${index}].table`)
+                        : '';
+
                     const mainItemsHtml = item.subs.length === 0
                         ? renderItemsEditorBlock({
                             items: item.items,
                             qType: item.qType,
                             layout: item.itemLayout || 'vertical',
-                            showItemScore: item.qType === 'essay',
                             page,
                             qIndex: index,
                             subIdx: null,
@@ -1605,12 +1699,9 @@
                         })
                         : '';
 
-                    const mainTableHtml = isDirectEssay
-                        ? renderTableEditorBlock(item.table, `examData.page${page}[${index}].table`)
-                        : '';
-
                     const directEssayExtras = isDirectEssay ? `
                         <button type="button" onclick="toggleMainPassage(${page}, ${index})" class="text-[11px] bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 px-2 py-0.5 rounded font-semibold">+ قطعة</button>
+                        <button type="button" onclick="toggleMainDropWords(${page}, ${index})" class="text-[11px] bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 px-2 py-0.5 rounded font-semibold">+ إسقاطات</button>
                         <button type="button" onclick="toggleMainTable(${page}, ${index})" class="text-[11px] bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 px-2 py-0.5 rounded font-semibold">${item.table ? 'إزالة الجدول' : '+ جدول'}</button>
                     ` : '';
 
@@ -1618,6 +1709,7 @@
                     item.subs.forEach((sub, subIdx) => {
                         const isSubDirectEssay = sub.qType === 'essay';
                         const showSubPassage = isSubDirectEssay && Boolean(sub._showPassage || (sub.passageText && sub.passageText.trim() !== ''));
+                        const showSubDropWords = isSubDirectEssay && Boolean(sub._showDropWords || (sub.dropWords && sub.dropWords.trim() !== ''));
 
                         const subPassageHtml = showSubPassage ? `
                             <div class="mt-1.5">
@@ -1625,11 +1717,20 @@
                             </div>
                         ` : '';
 
+                        const subDropWordsHtml = showSubDropWords ? `
+                            <div class="mt-1.5">
+                                <input type="text" value="${escapeAttr(sub.dropWords || '')}" oninput="examData.page${page}[${index}].subs[${subIdx}].dropWords = this.value; renderPreview(); saveAutoState();" class="w-full text-xs p-1 border rounded bg-white" placeholder="كلمات الإسقاطات (مثال: أخضر ، أحمر ، اصفر)">
+                            </div>
+                        ` : '';
+
+                        const subTableHtml = isSubDirectEssay
+                            ? renderTableEditorBlock(sub.table, `examData.page${page}[${index}].subs[${subIdx}].table`)
+                            : '';
+
                         const itemsListHtml = renderItemsEditorBlock({
                             items: sub.items,
                             qType: sub.qType,
                             layout: sub.itemLayout || 'vertical',
-                            showItemScore: sub.qType === 'essay',
                             page,
                             qIndex: index,
                             subIdx,
@@ -1639,12 +1740,9 @@
                             }
                         });
 
-                        const subTableHtml = isSubDirectEssay
-                            ? renderTableEditorBlock(sub.table, `examData.page${page}[${index}].subs[${subIdx}].table`)
-                            : '';
-
                         const subEssayExtras = isSubDirectEssay ? `
                             <button type="button" onclick="toggleSubPassage(${page}, ${index}, ${subIdx})" class="text-[11px] bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 px-2 py-0.5 rounded font-semibold">+ قطعة</button>
+                            <button type="button" onclick="toggleSubDropWords(${page}, ${index}, ${subIdx})" class="text-[11px] bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 px-2 py-0.5 rounded font-semibold">+ إسقاطات</button>
                             <button type="button" onclick="toggleSubTable(${page}, ${index}, ${subIdx})" class="text-[11px] bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 px-2 py-0.5 rounded font-semibold">${sub.table ? 'إزالة الجدول' : '+ جدول'}</button>
                         ` : '';
 
@@ -1653,7 +1751,7 @@
                                 <div class="flex items-center gap-2">
                                     <input type="text" value="${escapeAttr(sub.label)}" oninput="examData.page${page}[${index}].subs[${subIdx}].label = this.value; renderPreview(); saveAutoState();" class="w-12 text-xs p-1 border rounded text-center font-bold" placeholder="أ / A">
                                     <input type="text" value="${escapeAttr(sub.text)}" oninput="examData.page${page}[${index}].subs[${subIdx}].text = this.value; renderPreview(); saveAutoState();" class="flex-1 text-xs p-1 border rounded" placeholder="نص الفرع">
-                                    <input type="text" value="${escapeAttr(sub.score)}" oninput="examData.page${page}[${index}].subs[${subIdx}].score = this.value; calculateQuestionScore(${page}, ${index}, true);" class="w-14 text-xs p-1 border rounded text-center" placeholder="درجة">
+                                    <input type="text" value="${escapeAttr(sub.score)}" oninput="onSubScoreInput(${page}, ${index}, ${subIdx}, this.value);" class="w-14 text-xs p-1 border rounded text-center" placeholder="درجة">
                                     <button onclick="deleteSubQuestion(${page}, ${index}, ${subIdx})" class="text-red-500 text-xs"><i class="fa-solid fa-trash"></i></button>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-2">
@@ -1667,8 +1765,9 @@
                                     ${subEssayExtras}
                                 </div>
                                 ${subPassageHtml}
-                                ${itemsListHtml}
+                                ${subDropWordsHtml}
                                 ${subTableHtml}
+                                ${itemsListHtml}
                             </div>
                         `;
                     });
@@ -1701,8 +1800,9 @@
                                 ${directEssayExtras}
                             </div>
                             ${mainPassageHtml}
-                            ${mainItemsHtml}
-                            ${mainTableHtml}` : ''}
+                            ${mainDropWordsHtml}
+                            ${mainTableHtml}
+                            ${mainItemsHtml}` : ''}
                         </div>
 
                         <div class="space-y-2">
@@ -1753,13 +1853,13 @@
 
                     if (item.subs.length === 0) {
                         const mainPassageRender = item.qType === 'essay' ? renderPassagePreview(item.passageText) : '';
+                        const mainDropWordsRender = item.qType === 'essay' ? renderDropWordsPreview(item.dropWords) : '';
+                        const mainTableRender = item.qType === 'essay' ? renderTablePreview(item.table) : '';
                         const mainItemsRender = renderListItemsPreview(
                             item.items,
                             item.qType,
-                            item.itemLayout || 'vertical',
-                            item.qType === 'essay'
+                            item.itemLayout || 'vertical'
                         );
-                        const mainTableRender = item.qType === 'essay' ? renderTablePreview(item.table) : '';
 
                         contentHtml = `
                             <div class="flex justify-between items-start">
@@ -1767,8 +1867,9 @@
                                 <span class="font-bold text-xs whitespace-nowrap ${currentLang === 'en' ? 'ml-2' : 'mr-2'}">${scoreStr}</span>
                             </div>
                             ${mainPassageRender}
-                            ${mainItemsRender}
+                            ${mainDropWordsRender}
                             ${mainTableRender}
+                            ${mainItemsRender}
                         `;
                     } else {
                         const mainTextTrimmed = (item.text || '').trim();
@@ -1780,13 +1881,13 @@
                             let subScore = subScoreFormatted ? `(${subScoreFormatted})` : '';
 
                             const subPassageRender = sub.qType === 'essay' ? renderPassagePreview(sub.passageText) : '';
+                            const subDropWordsRender = sub.qType === 'essay' ? renderDropWordsPreview(sub.dropWords) : '';
+                            const subTableRender = sub.qType === 'essay' ? renderTablePreview(sub.table) : '';
                             const itemsRender = renderListItemsPreview(
                                 sub.items,
                                 sub.qType,
-                                sub.itemLayout || 'vertical',
-                                sub.qType === 'essay'
+                                sub.itemLayout || 'vertical'
                             );
-                            const subTableRender = sub.qType === 'essay' ? renderTablePreview(sub.table) : '';
 
                             if (mergeFirstSub && subIdx === 0) {
                                 subsHtml += `
@@ -1798,8 +1899,9 @@
                                             <span class="font-bold text-xs whitespace-nowrap ${currentLang === 'en' ? 'ml-2' : 'mr-2'}">${scoreStr}</span>
                                         </div>
                                         ${subPassageRender}
-                                        ${itemsRender}
+                                        ${subDropWordsRender}
                                         ${subTableRender}
+                                        ${itemsRender}
                                     </div>
                                 `;
                             } else {
@@ -1812,8 +1914,9 @@
                                             <span class="text-xs font-bold ${currentLang === 'en' ? 'ml-2' : 'mr-2'} whitespace-nowrap">${subScore}</span>
                                         </div>
                                         ${subPassageRender}
-                                        ${itemsRender}
+                                        ${subDropWordsRender}
                                         ${subTableRender}
+                                        ${itemsRender}
                                     </div>
                                 `;
                             }
