@@ -503,33 +503,39 @@
                         </div>
 
                         <div class="flex flex-wrap gap-1" dir="ltr">
-                            <button type="button" onclick="insertMathSnippet('$\\frac{a}{b}$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="كسر">a/b</button>
-                            <button type="button" onclick="insertMathSnippet('$x^{2}$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="أس">x²</button>
-                            <button type="button" onclick="insertMathSnippet('$x_{1}$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="دليل سفلي">x₁</button>
-                            <button type="button" onclick="insertMathSnippet('$\\sqrt{x}$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="جذر تربيعي">√x</button>
-                            <button type="button" onclick="insertMathSnippet('$\\sqrt[3]{x}$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="جذر نوني">∛x</button>
-                            <button type="button" onclick="insertMathSnippet('$\\int_{a}^{b} x\\,dx$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="تكامل">∫</button>
-                            <button type="button" onclick="insertMathSnippet('$\\sum_{i=1}^{n}$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="مجموع">∑</button>
-                            <button type="button" onclick="insertMathSnippet('$\\rightarrow$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="سهم تفاعل">→</button>
-                            <button type="button" onclick="insertMathSnippet('$\\rightleftharpoons$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="تفاعل انعكاسي">⇌</button>
-                            <button type="button" onclick="insertMathSnippet('$\\xrightarrow{\\Delta}$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="تسخين">→Δ</button>
-                            <button type="button" onclick="insertMathSnippet('$\\text{H}_2\\text{SO}_4$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="صيغة كيميائية">H₂SO₄</button>
-                            <button type="button" onclick="insertMathSnippet('$\\Delta$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">Δ</button>
-                            <button type="button" onclick="insertMathSnippet('$\\theta$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">θ</button>
-                            <button type="button" onclick="insertMathSnippet('$\\pi$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">π</button>
-                            <button type="button" onclick="insertMathSnippet('$\\Omega$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">Ω</button>
-                            <button type="button" onclick="insertMathSnippet('$\\lambda$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">λ</button>
-                            <button type="button" onclick="insertMathSnippet('$\\mu$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">μ</button>
-                            <button type="button" onclick="insertMathSnippet('$\\times 10^{-3}$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">×10⁻³</button>
-                            <button type="button" onclick="insertMathSnippet('$^{\\circ}$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">°</button>
-                            <button type="button" onclick="insertMathSnippet('$\\vec{F}$')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">F⃗</button>
+                            <button type="button" onclick="insertToScratch('\\frac{a}{b}')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="كسر">a/b</button>
+                            <button type="button" onclick="insertToScratch('x^{2}')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="أس">x²</button>
+                            <button type="button" onclick="insertToScratch('x_{1}')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="دليل سفلي">x₁</button>
+                            <button type="button" onclick="insertToScratch('\\sqrt{x}')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="جذر تربيعي">√x</button>
+                            <button type="button" onclick="insertToScratch('\\sqrt[3]{x}')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="جذر نوني">∛x</button>
+                            <button type="button" onclick="insertToScratch('\\int_{a}^{b} x\\,dx')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="تكامل">∫</button>
+                            <button type="button" onclick="insertToScratch('\\sum_{i=1}^{n}')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="مجموع">∑</button>
+                            <button type="button" onclick="insertToScratch('\\rightarrow')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="سهم تفاعل">→</button>
+                            <button type="button" onclick="insertToScratch('\\rightleftharpoons')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="تفاعل انعكاسي">⇌</button>
+                            <button type="button" onclick="insertToScratch('\\xrightarrow{\\Delta}')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="تسخين">→Δ</button>
+                            <button type="button" onclick="insertToScratch('\\text{H}_2\\text{SO}_4')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono" title="صيغة كيميائية">H₂SO₄</button>
+                            <button type="button" onclick="insertToScratch('\\Delta')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">Δ</button>
+                            <button type="button" onclick="insertToScratch('\\theta')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">θ</button>
+                            <button type="button" onclick="insertToScratch('\\pi')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">π</button>
+                            <button type="button" onclick="insertToScratch('\\Omega')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">Ω</button>
+                            <button type="button" onclick="insertToScratch('\\lambda')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">λ</button>
+                            <button type="button" onclick="insertToScratch('\\mu')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">μ</button>
+                            <button type="button" onclick="insertToScratch('\\times 10^{-3}')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">×10⁻³</button>
+                            <button type="button" onclick="insertToScratch('^{\\circ}')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">°</button>
+                            <button type="button" onclick="insertToScratch('\\vec{F}')" class="text-[11px] bg-white hover:bg-indigo-100 border px-2 py-1 rounded font-mono">F⃗</button>
+                            <button type="button" onclick="insertToScratch(' > ')" class="text-[11px] bg-amber-50 hover:bg-amber-100 border border-amber-300 px-2 py-1 rounded font-mono font-bold" title="أكبر من">&gt;</button>
+                            <button type="button" onclick="insertToScratch('\\ge ')" class="text-[11px] bg-amber-50 hover:bg-amber-100 border border-amber-300 px-2 py-1 rounded font-mono font-bold" title="أكبر من أو يساوي">≥</button>
+                            <button type="button" onclick="insertToScratch('\\le ')" class="text-[11px] bg-amber-50 hover:bg-amber-100 border border-amber-300 px-2 py-1 rounded font-mono font-bold" title="أقل من أو يساوي">≤</button>
+                            <button type="button" onclick="insertToScratch('\\left\\{ \\begin{array}{l} 2x + y = 7 \\\\ x - y = 2 \\end{array} \\right.')" class="text-[11px] bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 px-2 py-1 rounded font-mono font-bold" title="نظام معادلتين">{نظام معادلتين}</button>
                         </div>
 
                         <!-- Live Math Scratchpad -->
                         <div class="bg-white p-2 rounded border border-indigo-100 space-y-1">
                             <div class="flex gap-1">
-                                <input type="text" id="math-scratch-input" oninput="updateMathScratch()" dir="ltr" class="flex-1 text-xs p-1 border rounded font-mono" placeholder="مختبر سريع: اكتب مثل \frac{1}{2} + \sqrt{9}">
-                                <button type="button" onclick="copyScratchMath()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] px-2 py-1 rounded font-bold">نسخ</button>
+                                <input type="text" id="math-scratch-input" oninput="updateMathScratch()" dir="ltr" class="flex-1 text-xs p-1 border rounded font-mono" placeholder="مختبر المعادلات: أكمل الصيغة هنا ثم انسخها">
+                                <button type="button" onclick="copyScratchMath()" id="btn-copy-scratch" class="bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] px-2.5 py-1 rounded font-bold flex items-center gap-1">
+                                    <i class="fa-regular fa-copy"></i> <span>نسخ</span>
+                                </button>
                             </div>
                             <div id="math-scratch-preview" class="text-center text-sm py-1 text-slate-800 min-h-[26px]" dir="ltr"></div>
                         </div>
@@ -733,7 +739,7 @@
 
         function collectFullState() {
             return {
-                version: 14,
+                version: 15,
                 currentLang,
                 pagesCount,
                 teachers: [...teachers],
@@ -970,20 +976,17 @@
             document.getElementById('math-helper-body').classList.toggle('hidden');
         }
 
-        function insertMathSnippet(snippet) {
-            if (lastFocusedInput && document.body.contains(lastFocusedInput) && !lastFocusedInput.readOnly) {
-                const start = lastFocusedInput.selectionStart || lastFocusedInput.value.length;
-                const end = lastFocusedInput.selectionEnd || lastFocusedInput.value.length;
-                const val = lastFocusedInput.value;
-                lastFocusedInput.value = val.substring(0, start) + snippet + val.substring(end);
-                lastFocusedInput.focus();
-                lastFocusedInput.selectionStart = lastFocusedInput.selectionEnd = start + snippet.length;
-                lastFocusedInput.dispatchEvent(new Event('input', { bubbles: true }));
-            } else {
-                const scratch = document.getElementById('math-scratch-input');
-                scratch.value += snippet.replace(/^\$|\$$/g, '');
-                updateMathScratch();
-            }
+        function insertToScratch(snippet) {
+            const scratch = document.getElementById('math-scratch-input');
+            if (!scratch) return;
+            const cleanSnippet = snippet.replace(/^\$|\$$/g, '');
+            const start = scratch.selectionStart ?? scratch.value.length;
+            const end = scratch.selectionEnd ?? scratch.value.length;
+            const val = scratch.value;
+            scratch.value = val.substring(0, start) + cleanSnippet + val.substring(end);
+            scratch.focus();
+            scratch.selectionStart = scratch.selectionEnd = start + cleanSnippet.length;
+            updateMathScratch();
         }
 
         function updateMathScratch() {
@@ -1002,10 +1005,39 @@
             const raw = document.getElementById('math-scratch-input').value.trim();
             if (!raw) return;
             const wrapped = raw.startsWith('$') ? raw : `$${raw}$`;
-            navigator.clipboard.writeText(wrapped);
-            if (lastFocusedInput && document.body.contains(lastFocusedInput) && !lastFocusedInput.readOnly) {
-                insertMathSnippet(wrapped);
+
+            const finishCopyUI = () => {
+                const btn = document.getElementById('btn-copy-scratch');
+                if (!btn) return;
+                const prevHtml = btn.innerHTML;
+                btn.innerHTML = '<i class="fa-solid fa-check"></i> <span>تم النسخ</span>';
+                setTimeout(() => {
+                    btn.innerHTML = prevHtml;
+                }, 1200);
+            };
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(wrapped).then(finishCopyUI).catch(() => {
+                    fallbackCopyText(wrapped);
+                    finishCopyUI();
+                });
+            } else {
+                fallbackCopyText(wrapped);
+                finishCopyUI();
             }
+        }
+
+        function fallbackCopyText(text) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+            } catch (e) {}
+            document.body.removeChild(ta);
         }
 
         function formatScore(scoreNum) {
