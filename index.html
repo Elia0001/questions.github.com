@@ -575,6 +575,24 @@
         let teachers = ["علي سالم"];
         let lastFocusedInput = null;
 
+        const SUB_LABELS = {
+            ar: ['أ', 'ب', 'جـ', 'د', 'هـ', 'و', 'ز', 'ح', 'ط', 'ي'],
+            en: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']
+        };
+
+        function getSubLabel(index) {
+            const list = SUB_LABELS[currentLang] || SUB_LABELS.ar;
+            if (index < list.length) return list[index];
+            return currentLang === 'en' ? `Sub ${index + 1}` : `فرع ${index + 1}`;
+        }
+
+        function relabelSubs(question) {
+            if (!question || !Array.isArray(question.subs)) return;
+            question.subs.forEach((sub, idx) => {
+                sub.label = getSubLabel(idx);
+            });
+        }
+
         document.addEventListener('focusin', function(e) {
             if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') && e.target.id !== 'math-scratch-input') {
                 lastFocusedInput = e.target;
@@ -674,7 +692,7 @@
 
         function collectFullState() {
             return {
-                version: 8,
+                version: 9,
                 currentLang,
                 pagesCount,
                 teachers: [...teachers],
@@ -995,6 +1013,7 @@
             examData.page1.forEach(item => {
                 if (item.type === 'question') {
                     item.num = isEn ? `Q${qCounter}` : `س${qCounter}`;
+                    relabelSubs(item);
                     qCounter++;
                 }
             });
@@ -1002,6 +1021,7 @@
             examData.page2.forEach(item => {
                 if (item.type === 'question') {
                     item.num = isEn ? `Q${qCounter}` : `س${qCounter}`;
+                    relabelSubs(item);
                     qCounter++;
                 }
             });
@@ -1021,15 +1041,50 @@
             saveAutoState();
         }
 
+        function promoteSubToQuestion(page, qIndex, subIndex) {
+            const targetList = page === 1 ? examData.page1 : examData.page2;
+            const question = targetList[qIndex];
+            if (!question || !Array.isArray(question.subs) || !question.subs[subIndex]) return;
+
+            const sub = question.subs[subIndex];
+            const subText = (sub.text || '').trim();
+            const qText = (question.text || '').trim();
+
+            if (!qText) {
+                question.text = subText;
+            } else if (subText) {
+                question.text = `${qText} - ${subText}`;
+            }
+
+            if (sub.score && String(sub.score).trim() !== '' && (!question.score || String(question.score).trim() === '')) {
+                question.score = sub.score;
+            }
+
+            question.subs.splice(subIndex, 1);
+            relabelSubs(question);
+            rollupSubsToQuestion(question);
+
+            renderEditor();
+            renderPreview();
+            saveAutoState();
+        }
+
         function moveSubQuestion(page, qIndex, subIndex, direction) {
             const targetList = page === 1 ? examData.page1 : examData.page2;
             const question = targetList[qIndex];
             if (!question || !Array.isArray(question.subs)) return;
+
+            if (direction === -1 && subIndex === 0) {
+                promoteSubToQuestion(page, qIndex, subIndex);
+                return;
+            }
+
             const newIndex = subIndex + direction;
             if (newIndex < 0 || newIndex >= question.subs.length) return;
 
             const [movedSub] = question.subs.splice(subIndex, 1);
             question.subs.splice(newIndex, 0, movedSub);
+            relabelSubs(question);
 
             renderEditor();
             renderPreview();
@@ -1254,19 +1309,14 @@
         }
 
         function addSubQuestion(page, qIndex) {
-            const isEn = currentLang === 'en';
-            const labelsAr = ['أ', 'ب', 'جـ', 'د', 'هـ'];
-            const labelsEn = ['A', 'B', 'C', 'D', 'E'];
             const targetList = page === 1 ? examData.page1 : examData.page2;
             const question = targetList[qIndex];
-
-            const nextLabel = isEn
-                ? (labelsEn[question.subs.length] || `Sub ${question.subs.length + 1}`)
-                : (labelsAr[question.subs.length] || `فرع ${question.subs.length + 1}`);
-
+            const nextLabel = getSubLabel(question.subs.length);
             question.subs.push(createDefaultSub(nextLabel));
-            question.scoreLocked = false;
-            calculateQuestionScore(page, qIndex, true);
+            relabelSubs(question);
+            renderEditor();
+            renderPreview();
+            saveAutoState();
         }
 
         function toggleMainPassage(page, qIndex) {
@@ -1433,7 +1483,9 @@
 
         function deleteSubQuestion(page, qIndex, subIndex) {
             const targetList = page === 1 ? examData.page1 : examData.page2;
-            targetList[qIndex].subs.splice(subIndex, 1);
+            const question = targetList[qIndex];
+            question.subs.splice(subIndex, 1);
+            relabelSubs(question);
             calculateQuestionScore(page, qIndex, true);
         }
 
@@ -1729,9 +1781,9 @@
                     qDiv.className = "bg-slate-50 p-3 rounded-lg border border-slate-300 space-y-3";
 
                     const hasSubs = item.subs.length > 0;
-                    const isDirectEssay = !hasSubs && item.qType === 'essay';
-                    const showMainPassage = isDirectEssay && Boolean(item._showPassage || (item.passageText && item.passageText.trim() !== ''));
-                    const showMainDropWords = isDirectEssay && Boolean(item._showDropWords || (item.dropWords && item.dropWords.trim() !== ''));
+                    const isMainEssay = item.qType === 'essay';
+                    const showMainPassage = isMainEssay && Boolean(item._showPassage || (item.passageText && item.passageText.trim() !== ''));
+                    const showMainDropWords = isMainEssay && Boolean(item._showDropWords || (item.dropWords && item.dropWords.trim() !== ''));
 
                     const mainPassageHtml = showMainPassage ? `
                         <div class="mt-2">
@@ -1745,26 +1797,24 @@
                         </div>
                     ` : '';
 
-                    const mainTableHtml = isDirectEssay
+                    const mainTableHtml = isMainEssay
                         ? renderTableEditorBlock(item.table, `examData.page${page}[${index}].table`)
                         : '';
 
-                    const mainItemsHtml = !hasSubs
-                        ? renderItemsEditorBlock({
-                            items: item.items,
-                            qType: item.qType,
-                            layout: item.itemLayout || 'vertical',
-                            page,
-                            qIndex: index,
-                            subIdx: null,
-                            itemPath: {
-                                parent: `examData.page${page}[${index}]`,
-                                list: `examData.page${page}[${index}].items`
-                            }
-                        })
-                        : '';
+                    const mainItemsHtml = renderItemsEditorBlock({
+                        items: item.items,
+                        qType: item.qType,
+                        layout: item.itemLayout || 'vertical',
+                        page,
+                        qIndex: index,
+                        subIdx: null,
+                        itemPath: {
+                            parent: `examData.page${page}[${index}]`,
+                            list: `examData.page${page}[${index}].items`
+                        }
+                    });
 
-                    const directEssayExtras = isDirectEssay ? `
+                    const mainEssayExtras = isMainEssay ? `
                         <button type="button" onclick="toggleMainPassage(${page}, ${index})" class="text-[11px] bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 px-2 py-0.5 rounded font-semibold">+ قطعة</button>
                         <button type="button" onclick="toggleMainDropWords(${page}, ${index})" class="text-[11px] bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 px-2 py-0.5 rounded font-semibold">+ إسقاطات</button>
                         <button type="button" onclick="toggleMainTable(${page}, ${index})" class="text-[11px] bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 px-2 py-0.5 rounded font-semibold">${item.table ? 'إزالة الجدول' : '+ جدول'}</button>
@@ -1772,18 +1822,18 @@
 
                     let subsHtml = '';
                     item.subs.forEach((sub, subIdx) => {
-                        const isSubFirst = subIdx === 0;
                         const isSubLast = subIdx === item.subs.length - 1;
+                        const upTitle = subIdx === 0 ? "رفع الفرع إلى السؤال" : "تحريك الفرع للأعلى";
                         const subMoveHtml = `
                             <div class="flex items-center gap-0.5">
-                                <button type="button" ${isSubFirst ? 'disabled' : ''} onclick="moveSubQuestion(${page}, ${index}, ${subIdx}, -1)" class="text-[11px] px-1.5 py-0.5 rounded border ${isSubFirst ? 'text-gray-300 border-gray-200 cursor-not-allowed' : 'text-indigo-700 hover:bg-indigo-100 border-indigo-200 bg-indigo-50'}" title="إصعاد الفرع">▲</button>
-                                <button type="button" ${isSubLast ? 'disabled' : ''} onclick="moveSubQuestion(${page}, ${index}, ${subIdx}, 1)" class="text-[11px] px-1.5 py-0.5 rounded border ${isSubLast ? 'text-gray-300 border-gray-200 cursor-not-allowed' : 'text-indigo-700 hover:bg-indigo-100 border-indigo-200 bg-indigo-50'}" title="إنزال الفرع">▼</button>
+                                <button type="button" onclick="moveSubQuestion(${page}, ${index}, ${subIdx}, -1)" class="text-[11px] px-1.5 py-0.5 rounded border text-indigo-700 hover:bg-indigo-100 border-indigo-200 bg-indigo-50" title="${upTitle}">▲</button>
+                                <button type="button" ${isSubLast ? 'disabled' : ''} onclick="moveSubQuestion(${page}, ${index}, ${subIdx}, 1)" class="text-[11px] px-1.5 py-0.5 rounded border ${isSubLast ? 'text-gray-300 border-gray-200 cursor-not-allowed' : 'text-indigo-700 hover:bg-indigo-100 border-indigo-200 bg-indigo-50'}" title="تحريك الفرع للأسفل">▼</button>
                             </div>
                         `;
 
-                        const isSubDirectEssay = sub.qType === 'essay';
-                        const showSubPassage = isSubDirectEssay && Boolean(sub._showPassage || (sub.passageText && sub.passageText.trim() !== ''));
-                        const showSubDropWords = isSubDirectEssay && Boolean(sub._showDropWords || (sub.dropWords && sub.dropWords.trim() !== ''));
+                        const isSubEssay = sub.qType === 'essay';
+                        const showSubPassage = isSubEssay && Boolean(sub._showPassage || (sub.passageText && sub.passageText.trim() !== ''));
+                        const showSubDropWords = isSubEssay && Boolean(sub._showDropWords || (sub.dropWords && sub.dropWords.trim() !== ''));
 
                         const subPassageHtml = showSubPassage ? `
                             <div class="mt-1.5">
@@ -1797,7 +1847,7 @@
                             </div>
                         ` : '';
 
-                        const subTableHtml = isSubDirectEssay
+                        const subTableHtml = isSubEssay
                             ? renderTableEditorBlock(sub.table, `examData.page${page}[${index}].subs[${subIdx}].table`)
                             : '';
 
@@ -1814,7 +1864,7 @@
                             }
                         });
 
-                        const subEssayExtras = isSubDirectEssay ? `
+                        const subEssayExtras = isSubEssay ? `
                             <button type="button" onclick="toggleSubPassage(${page}, ${index}, ${subIdx})" class="text-[11px] bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 px-2 py-0.5 rounded font-semibold">+ قطعة</button>
                             <button type="button" onclick="toggleSubDropWords(${page}, ${index}, ${subIdx})" class="text-[11px] bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 px-2 py-0.5 rounded font-semibold">+ إسقاطات</button>
                             <button type="button" onclick="toggleSubTable(${page}, ${index}, ${subIdx})" class="text-[11px] bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 px-2 py-0.5 rounded font-semibold">${sub.table ? 'إزالة الجدول' : '+ جدول'}</button>
@@ -1824,7 +1874,7 @@
                             <div class="bg-white p-2 rounded border border-gray-200 space-y-2">
                                 <div class="flex items-center gap-1.5">
                                     ${subMoveHtml}
-                                    <input type="text" value="${escapeAttr(sub.label)}" oninput="examData.page${page}[${index}].subs[${subIdx}].label = this.value; renderPreview(); saveAutoState();" class="w-12 text-xs p-1 border rounded text-center font-bold" placeholder="أ / A">
+                                    <span class="w-9 text-xs p-1 border rounded text-center font-bold bg-slate-100">${escapeAttr(sub.label)}</span>
                                     <input type="text" value="${escapeAttr(sub.text)}" oninput="examData.page${page}[${index}].subs[${subIdx}].text = this.value; renderPreview(); saveAutoState();" class="flex-1 text-xs p-1 border rounded" placeholder="نص الفرع">
                                     <input type="text" value="${escapeAttr(sub.score)}" oninput="onSubScoreInput(${page}, ${index}, ${subIdx}, this.value);" class="w-14 text-xs p-1 border rounded text-center" placeholder="درجة">
                                     <button onclick="deleteSubQuestion(${page}, ${index}, ${subIdx})" class="text-red-500 text-xs"><i class="fa-solid fa-trash"></i></button>
@@ -1862,8 +1912,7 @@
                         </div>
 
                         <div class="space-y-2 bg-white p-2 rounded border border-gray-200">
-                            <input type="text" value="${escapeAttr(item.text)}" oninput="examData.page${page}[${index}].text = this.value; renderPreview(); saveAutoState();" class="w-full text-xs p-1.5 border rounded font-semibold" placeholder="${hasSubs ? 'نص السؤال الرئيسي (كتلة مستقلة عن الفروع)' : 'نص السؤال الرئيسي'}">
-                            ${!hasSubs ? `
+                            <input type="text" value="${escapeAttr(item.text)}" oninput="examData.page${page}[${index}].text = this.value; renderPreview(); saveAutoState();" class="w-full text-xs p-1.5 border rounded font-semibold" placeholder="نص السؤال الرئيسي (كتلة مستقلة عن الفروع)">
                             <div class="flex flex-wrap items-center gap-2">
                                 <label class="text-[11px] text-gray-500">نوع السؤال:</label>
                                 <select onchange="handleMainTypeChange(${page},${index}, this.value)" class="text-xs p-1 border rounded bg-gray-50">
@@ -1872,12 +1921,12 @@
                                     <option value="tf" ${item.qType === 'tf' ? 'selected' : ''}>صح وخطأ</option>
                                     <option value="define" ${item.qType === 'define' ? 'selected' : ''}>تعريف</option>
                                 </select>
-                                ${directEssayExtras}
+                                ${mainEssayExtras}
                             </div>
                             ${mainPassageHtml}
                             ${mainDropWordsHtml}
                             ${mainTableHtml}
-                            ${mainItemsHtml}` : ''}
+                            ${mainItemsHtml}
                         </div>
 
                         <div class="space-y-2">
