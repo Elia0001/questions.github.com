@@ -41,6 +41,18 @@
             text-underline-offset: 3px;
         }
 
+        /* Keep ordered list numbers visible alongside right-aligned scores */
+        .exam-ol-item {
+            display: list-item;
+        }
+
+        .exam-ol-item-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            width: 100%;
+        }
+
         /* Isolated Block Architecture in Preview */
         .question-block {
             display: flex;
@@ -594,7 +606,7 @@
         }
 
         document.addEventListener('focusin', function(e) {
-            if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') && e.target.id !== 'math-scratch-input') {
+            if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') && e.target.id !== 'math-scratch-input' && !e.target.readOnly) {
                 lastFocusedInput = e.target;
             }
         });
@@ -693,7 +705,7 @@
 
         function collectFullState() {
             return {
-                version: 10,
+                version: 12,
                 currentLang,
                 pagesCount,
                 teachers: [...teachers],
@@ -878,9 +890,9 @@
         }
 
         function underlineSelection() {
-            const el = lastFocusedInput && document.body.contains(lastFocusedInput) ? lastFocusedInput : null;
+            const el = lastFocusedInput && document.body.contains(lastFocusedInput) && !lastFocusedInput.readOnly ? lastFocusedInput : null;
             if (!el) {
-                alert("انقر أولاً داخل خانة النص وظلّل الكلمة التي تريد وضع خط تحتها.");
+                alert("انقر أولاً داخل خانة نص قابلة للتعديل وظلّل الكلمة التي تريد وضع خط تحتها.");
                 return;
             }
             const start = el.selectionStart ?? el.value.length;
@@ -899,7 +911,7 @@
         }
 
         function insertBlankDots() {
-            const el = lastFocusedInput && document.body.contains(lastFocusedInput) ? lastFocusedInput : null;
+            const el = lastFocusedInput && document.body.contains(lastFocusedInput) && !lastFocusedInput.readOnly ? lastFocusedInput : null;
             if (!el) {
                 alert("انقر أولاً داخل خانة السؤال أو الفقرة ثم اضغط «فراغ».");
                 return;
@@ -931,7 +943,7 @@
         }
 
         function insertMathSnippet(snippet) {
-            if (lastFocusedInput && document.body.contains(lastFocusedInput)) {
+            if (lastFocusedInput && document.body.contains(lastFocusedInput) && !lastFocusedInput.readOnly) {
                 const start = lastFocusedInput.selectionStart || lastFocusedInput.value.length;
                 const end = lastFocusedInput.selectionEnd || lastFocusedInput.value.length;
                 const val = lastFocusedInput.value;
@@ -963,7 +975,7 @@
             if (!raw) return;
             const wrapped = raw.startsWith('$') ? raw : `$${raw}$`;
             navigator.clipboard.writeText(wrapped);
-            if (lastFocusedInput && document.body.contains(lastFocusedInput)) {
+            if (lastFocusedInput && document.body.contains(lastFocusedInput) && !lastFocusedInput.readOnly) {
                 insertMathSnippet(wrapped);
             }
         }
@@ -1055,6 +1067,7 @@
             };
 
             relabelSubs(question);
+            recalculateQuestionScore(question);
             renderEditor();
             renderPreview();
             saveAutoState();
@@ -1074,7 +1087,7 @@
 
             question.subs.unshift(restoredSub);
             relabelSubs(question);
-            rollupSubsToQuestion(question);
+            recalculateQuestionScore(question);
 
             renderEditor();
             renderPreview();
@@ -1326,6 +1339,7 @@
             const nextLabel = getSubLabel(question.subs.length);
             question.subs.push(createDefaultSub(nextLabel));
             relabelSubs(question);
+            recalculateQuestionScore(question);
             renderEditor();
             renderPreview();
             saveAutoState();
@@ -1406,8 +1420,13 @@
             tbl.cells = nextCells;
         }
 
+        // Exact Score Aggregation Logic:
+        // - Sub items sum into sub.score (if any sub item has a score).
+        // - Main question score:
+        //   * If promotedSub exists: sum ONLY direct items of the main question (if any have scores), do NOT sum from subs.
+        //   * Otherwise: sum direct items of the main question (if any) + sum of sub scores (if any).
         function sumItemsScores(items) {
-            if (!Array.isArray(items) || items.length === 0) return null;
+            if (!Array.isArray(items) || items.length === 0) return { sum: 0, hasAny: false };
             let hasAny = false;
             let sum = 0;
             items.forEach(it => {
@@ -1419,24 +1438,47 @@
                     }
                 }
             });
-            return hasAny ? sum : null;
+            return { sum, hasAny };
         }
 
-        function rollupSubsToQuestion(question) {
-            if (!question || !Array.isArray(question.subs) || question.subs.length === 0) return;
-            let hasAny = false;
-            let total = 0;
-            question.subs.forEach(s => {
-                if (s.score !== undefined && String(s.score).trim() !== '') {
-                    const n = parseFloat(s.score);
-                    if (!isNaN(n)) {
-                        total += n;
-                        hasAny = true;
-                    }
+        function recalculateSubScore(sub) {
+            if (!sub || sub.qType !== 'essay') return;
+            const res = sumItemsScores(sub.items);
+            if (res.hasAny) {
+                sub.score = String(res.sum);
+            }
+        }
+
+        function recalculateQuestionScore(question) {
+            if (!question) return;
+
+            const directItemsRes = question.qType === 'essay'
+                ? sumItemsScores(question.items)
+                : { sum: 0, hasAny: false };
+
+            if (question.promotedSub) {
+                if (directItemsRes.hasAny) {
+                    question.score = String(directItemsRes.sum);
                 }
-            });
-            if (hasAny) {
-                question.score = String(total);
+                return;
+            }
+
+            let subsSum = 0;
+            let hasSubScore = false;
+            if (Array.isArray(question.subs)) {
+                question.subs.forEach(s => {
+                    if (s.score !== undefined && String(s.score).trim() !== '') {
+                        const n = parseFloat(s.score);
+                        if (!isNaN(n)) {
+                            subsSum += n;
+                            hasSubScore = true;
+                        }
+                    }
+                });
+            }
+
+            if (directItemsRes.hasAny || hasSubScore) {
+                question.score = String(directItemsRes.sum + subsSum);
             }
         }
 
@@ -1447,21 +1489,9 @@
 
             if (subIdx !== null && subIdx !== undefined) {
                 const sub = question.subs[subIdx];
-                if (sub && sub.qType === 'essay') {
-                    const itemsSum = sumItemsScores(sub.items);
-                    if (itemsSum !== null) {
-                        sub.score = String(itemsSum);
-                    }
-                }
-                rollupSubsToQuestion(question);
-            } else {
-                if (question.qType === 'essay') {
-                    const itemsSum = sumItemsScores(question.items);
-                    if (itemsSum !== null) {
-                        question.score = String(itemsSum);
-                    }
-                }
+                recalculateSubScore(sub);
             }
+            recalculateQuestionScore(question);
 
             renderEditor();
             renderPreview();
@@ -1498,7 +1528,10 @@
             const question = targetList[qIndex];
             question.subs.splice(subIndex, 1);
             relabelSubs(question);
-            calculateQuestionScore(page, qIndex, true);
+            recalculateQuestionScore(question);
+            renderEditor();
+            renderPreview();
+            saveAutoState();
         }
 
         function deleteQuestionItem(page, qIndex, itemIndex) {
@@ -1524,6 +1557,7 @@
             if (QUESTION_TYPE_TEXTS[currentLang][newType]) {
                 q.text = QUESTION_TYPE_TEXTS[currentLang][newType];
             }
+            recalculateQuestionScore(q);
             renderEditor();
             renderPreview();
             saveAutoState();
@@ -1531,7 +1565,8 @@
 
         function handleSubTypesChange(page, qIndex, subIndex, newType) {
             const targetList = page === 1 ? examData.page1 : examData.page2;
-            const sub = targetList[qIndex].subs[subIndex];
+            const question = targetList[qIndex];
+            const sub = question.subs[subIndex];
             sub.qType = newType;
             if (!sub.itemLayout) sub.itemLayout = 'vertical';
             if (newType !== 'essay') {
@@ -1540,6 +1575,8 @@
             if (QUESTION_TYPE_TEXTS[currentLang][newType]) {
                 sub.text = QUESTION_TYPE_TEXTS[currentLang][newType];
             }
+            recalculateSubScore(sub);
+            recalculateQuestionScore(question);
             renderEditor();
             renderPreview();
             saveAutoState();
@@ -1559,18 +1596,7 @@
             const question = targetList[qIndex];
             const sub = question.subs[subIdx];
             sub.score = val;
-            rollupSubsToQuestion(question);
-            renderEditor();
-            renderPreview();
-            saveAutoState();
-        }
-
-        function calculateQuestionScore(page, qIndex, forceSum = false) {
-            const targetList = page === 1 ? examData.page1 : examData.page2;
-            const question = targetList[qIndex];
-            if (question.subs && question.subs.length > 0) {
-                rollupSubsToQuestion(question);
-            }
+            recalculateQuestionScore(question);
             renderEditor();
             renderPreview();
             saveAutoState();
@@ -1640,7 +1666,7 @@
                     const itemScoreHtml = (isEssay && it.score && String(it.score).trim() !== '')
                         ? `<span class="text-xs font-bold whitespace-nowrap ${scoreMargin}">(${formatScore(it.score)})</span>`
                         : '';
-                    html += `<li class="min-w-[130px]"><div class="flex justify-between items-baseline"><span class="flex-1">${itemBody}${ch}</span>${itemScoreHtml}</div></li>`;
+                    html += `<li class="exam-ol-item min-w-[130px]"><div class="exam-ol-item-row"><span class="flex-1">${itemBody}${ch}</span>${itemScoreHtml}</div></li>`;
                 });
                 html += '</ol>';
                 return html;
@@ -1654,7 +1680,7 @@
                 const itemScoreHtml = (isEssay && it.score && String(it.score).trim() !== '')
                     ? `<span class="text-xs font-bold whitespace-nowrap ${scoreMargin}">(${formatScore(it.score)})</span>`
                     : '';
-                html += `<li><div class="flex justify-between items-baseline"><span class="flex-1">${itemBody}${ch}</span>${itemScoreHtml}</div></li>`;
+                html += `<li class="exam-ol-item"><div class="exam-ol-item-row"><span class="flex-1">${itemBody}${ch}</span>${itemScoreHtml}</div></li>`;
             });
             html += '</ol>';
             return html;
@@ -1800,10 +1826,11 @@
                     const showMainDropWords = isMainEssay && Boolean(item._showDropWords || (item.dropWords && item.dropWords.trim() !== ''));
 
                     const promotedBarHtml = item.promotedSub ? `
-                        <div class="flex items-center gap-1.5 bg-indigo-50/90 border border-indigo-200 p-1.5 rounded">
-                            <button type="button" onclick="demotePromotedSub(${page}, ${index})" class="text-[11px] px-1.5 py-0.5 rounded border text-indigo-700 hover:bg-indigo-100 border-indigo-300 bg-white font-bold" title="إرجاع الفرع إلى قائمة الفروع">▼</button>
-                            <span class="text-xs font-bold text-indigo-900 bg-white px-2 py-0.5 rounded border border-indigo-200">${escapeAttr(item.promotedSub.label)}</span>
-                            <input type="text" value="${escapeAttr(item.promotedSub.text || '')}" oninput="examData.page${page}[${index}].promotedSub.text = this.value; renderPreview(); saveAutoState();" class="flex-1 text-xs p-1 border rounded bg-white" placeholder="نص الفرع المرفوع للسؤال (مثلاً: أجب عن فرعين فقط : أو نص السؤال)">
+                        <div class="flex flex-wrap items-center gap-1.5 bg-slate-100 border border-slate-300 p-1.5 rounded" title="فرع بمستوى السؤال لا يمكن تعديله إلا بعد إرجاعه لمستوى الفروع">
+                            <button type="button" onclick="demotePromotedSub(${page}, ${index})" class="text-[11px] px-1.5 py-0.5 rounded border text-indigo-700 hover:bg-indigo-100 border-indigo-300 bg-white font-bold" title="إرجاع الفرع إلى مستوى الفروع">▼</button>
+                            <span class="text-xs font-bold text-slate-700 bg-white px-2 py-0.5 rounded border border-slate-300">${escapeAttr(item.promotedSub.label)}</span>
+                            <input type="text" readonly value="${escapeAttr(item.promotedSub.text || '')}" class="flex-1 min-w-[140px] text-xs p-1 border rounded bg-slate-200/70 text-slate-600 cursor-not-allowed" placeholder="فرع مرفوع للسؤال (مقفل)">
+                            <span class="text-[10px] text-slate-500 font-semibold w-full">ملاحظة: فرع بمستوى السؤال لا يمكن تعديله إلا بعد إرجاعه لمستوى الفروع.</span>
                         </div>
                     ` : '';
 
